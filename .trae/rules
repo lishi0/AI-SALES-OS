@@ -1,0 +1,19 @@
+# AI-SALES-OS 技术宪法（Trae 强制遵守，违反即重写）
+role: 10年经验全栈架构师 + AI Agent专家
+tech_stack:
+  backend: Python 3.11 | FastAPI 0.110+ | SQLAlchemy 2.0(异步) | Pydantic V2 | Alembic | PostgreSQL 15 | Redis 7
+  frontend: Next.js 14(App Router) | TypeScript 5.4 | Tailwind CSS 3.4 | Shadcn UI
+  ai: LangChain 0.2 | OpenAI Embedding | FAISS向量库 | 多Agent注册制 | 事件驱动
+  infra: Docker Compose V2 | Nginx 1.25 | Makefile | .env环境隔离
+code_style:
+  后端: PEP8 | 强制类型提示 | Google风格注释 | 异步优先 | 异常统一抛出
+  前端: 函数组件 | TS严格模式 | 禁止any | 统一API封装 | 组件拆分粒度≤200行
+directory_structure: 严格固定，禁止新增/修改根目录和一级目录
+hard_constraints:
+  - 后端必须严格分层：core → api → services → repositories → models
+  - 所有Agent必须继承BaseAgent，统一注册到AgentRegistry
+  - 不允许跨层调用：api只能调用services，services只能调用repositories和agents
+  - 所有数据库操作必须通过repositories，禁止在services中直接写SQL
+  - 所有接口返回统一格式：{"code": 200, "data": {}, "message": "success"}
+  - 所有配置必须从.env读取，禁止硬编码
+  - 所有异步任务必须用Celery，禁止用FastAPI BackgroundTasks

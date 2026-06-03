@@ -1,0 +1,32 @@
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy import DateTime, Integer, String, func
+from sqlalchemy.orm import Mapped, mapped_column
+
+from models.base import Base
+
+
+class Company(Base):
+    __tablename__ = "companies"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True, comment="主键")
+    name: Mapped[str] = mapped_column(String(255), nullable=False, comment="公司名称")
+    industry: Mapped[str] = mapped_column(String(100), default="", nullable=False, comment="行业")
+    size: Mapped[str] = mapped_column(String(100), default="", nullable=False, comment="公司规模")
+    website: Mapped[str] = mapped_column(String(255), default="", nullable=False, comment="官网")
+    address: Mapped[str] = mapped_column(String(255), default="", nullable=False, comment="地址")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+        comment="创建时间",
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+        comment="更新时间",
+    )
