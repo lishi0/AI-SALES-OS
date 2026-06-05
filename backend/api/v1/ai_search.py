@@ -5,15 +5,18 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.deps import get_current_user
 from core.database import get_db
-from repositories import CompanyRepository, ContactRepository, LeadRepository, OpportunityRepository
+from models import User
+from repositories import CompanyRepository, ContactRepository, LeadRepository, OpportunityRepository, UserRepository
 from schemas.ai_search import (
     AISearchAddToCRMRequest,
     AISearchAddToCRMResponse,
+    AISearchBatchAddToCRMRequest,
     AISearchRequest,
     AISearchResponse,
 )
-from schemas.common import ResponseModel
+from schemas.common import BatchOperationResponse, ResponseModel
 from services import AISearchService, CustomerSearchService, KnowledgeService, LeadService
 
 
@@ -37,8 +40,9 @@ def get_ai_search_service(
         customer_search_service=customer_search_service,
         knowledge_service=KnowledgeService(),
         company_repo=company_repo,
+        contact_repo=contact_repo,
         lead_repo=lead_repo,
-        lead_service=LeadService(lead_repo),
+        lead_service=LeadService(lead_repo, UserRepository(db)),
     )
 
 
@@ -55,6 +59,17 @@ async def run_ai_search(
 async def add_ai_search_result_to_crm(
     payload: AISearchAddToCRMRequest,
     service: Annotated[AISearchService, Depends(get_ai_search_service)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ) -> ResponseModel[AISearchAddToCRMResponse]:
-    result = await service.add_external_company_to_crm(payload)
+    result = await service.add_external_company_to_crm(payload, current_user=current_user)
+    return ResponseModel.ok(result)
+
+
+@router.post("/add-to-crm-batch", response_model=ResponseModel[BatchOperationResponse])
+async def batch_add_ai_search_result_to_crm(
+    payload: AISearchBatchAddToCRMRequest,
+    service: Annotated[AISearchService, Depends(get_ai_search_service)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> ResponseModel[BatchOperationResponse]:
+    result = await service.batch_add_external_companies_to_crm(payload, current_user=current_user)
     return ResponseModel.ok(result)

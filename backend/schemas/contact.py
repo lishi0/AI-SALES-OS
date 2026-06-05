@@ -94,3 +94,12 @@ class ContactResponse(ContactBase):
     id: int
     created_at: datetime
     updated_at: datetime
+
+
+class ContactBatchDeleteRequest(BaseModel):
+    contact_ids: list[int] = Field(min_length=1, description="待删除联系人ID列表")
+
+
+class ContactBatchCompanyRequest(BaseModel):
+    contact_ids: list[int] = Field(min_length=1, description="待更新联系人ID列表")
+    company_id: int | None = Field(default=None, description="目标公司ID，空表示取消关联")

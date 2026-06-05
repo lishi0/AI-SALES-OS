@@ -5,7 +5,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from api.v1.router import router as v1_router
 from core.config import settings
+from core.database import AsyncSessionLocal
 from core.exceptions import register_exception_handlers
+from repositories import UserRepository, UserSessionRepository
+from services import AuthService
 from workflows.lead_workflow import lead_workflow
 
 import agents.echo_agent
@@ -32,6 +35,9 @@ def create_app() -> FastAPI:
     @app.on_event("startup")
     async def _register_workflows() -> None:
         await lead_workflow.register()
+        async with AsyncSessionLocal() as session:
+            service = AuthService(UserRepository(session), UserSessionRepository(session))
+            await service.ensure_seed_admins()
 
     return app
 

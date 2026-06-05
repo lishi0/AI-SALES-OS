@@ -7,8 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
 from repositories import ContactRepository
-from schemas.common import ResponseModel
-from schemas.contact import ContactCreate, ContactResponse, ContactUpdate
+from schemas.common import BatchOperationResponse, ResponseModel
+from schemas.contact import ContactBatchCompanyRequest, ContactBatchDeleteRequest, ContactCreate, ContactResponse, ContactUpdate
 from services import ContactService
 
 
@@ -63,3 +63,21 @@ async def delete_contact(
 ) -> ResponseModel[dict[str, object]]:
     await service.delete(contact_id)
     return ResponseModel.empty_ok("contact deleted")
+
+
+@router.post("/batch/delete", response_model=ResponseModel[BatchOperationResponse])
+async def batch_delete_contacts(
+    payload: ContactBatchDeleteRequest,
+    service: Annotated[ContactService, Depends(get_contact_service)],
+) -> ResponseModel[BatchOperationResponse]:
+    result = await service.batch_delete(payload.contact_ids)
+    return ResponseModel.ok(result)
+
+
+@router.post("/batch/set-company", response_model=ResponseModel[BatchOperationResponse])
+async def batch_set_contact_company(
+    payload: ContactBatchCompanyRequest,
+    service: Annotated[ContactService, Depends(get_contact_service)],
+) -> ResponseModel[BatchOperationResponse]:
+    result = await service.batch_update_company(payload.contact_ids, company_id=payload.company_id)
+    return ResponseModel.ok(result)

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, Integer, String, func
+from sqlalchemy import JSON, DateTime, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from models.base import Base
@@ -17,6 +17,8 @@ class Company(Base):
     size: Mapped[str] = mapped_column(String(100), default="", nullable=False, comment="公司规模")
     website: Mapped[str] = mapped_column(String(255), default="", nullable=False, comment="官网")
     address: Mapped[str] = mapped_column(String(255), default="", nullable=False, comment="地址")
+    research_summary: Mapped[str] = mapped_column(String(1000), default="", nullable=False, comment="企业调研摘要")
+    research_result: Mapped[dict[str, object]] = mapped_column(JSON, default=dict, nullable=False, comment="企业调研结果")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),

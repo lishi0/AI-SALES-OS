@@ -1,10 +1,15 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Literal
+import json
+from pathlib import Path
+from typing import Any, Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
@@ -18,6 +23,12 @@ class Settings(BaseSettings):
 
     api_prefix: str = Field(default="/api", alias="API_PREFIX")
     api_v1_prefix: str = Field(default="/api/v1", alias="API_V1_PREFIX")
+    auth_session_ttl_hours: int = Field(default=168, alias="AUTH_SESSION_TTL_HOURS")
+    admin_username: str = Field(default="", alias="ADMIN_USERNAME")
+    admin_password: str = Field(default="", alias="ADMIN_PASSWORD")
+    admin_email: str = Field(default="", alias="ADMIN_EMAIL")
+    admin_full_name: str = Field(default="系统管理员", alias="ADMIN_FULL_NAME")
+    admin_accounts: list[dict[str, str]] = Field(default_factory=list, alias="ADMIN_ACCOUNTS")
 
     database_url: str = Field(alias="DATABASE_URL")
     sqlalchemy_echo: bool = Field(default=False, alias="SQLALCHEMY_ECHO")
@@ -65,7 +76,10 @@ class Settings(BaseSettings):
     gemini_chat_model: str = Field(default="gemini-1.5-flash", alias="GEMINI_CHAT_MODEL")
     gemini_embedding_model: str = Field(default="gemini-embedding-001", alias="GEMINI_EMBEDDING_MODEL")
 
-    knowledge_base_dir: str = Field(default="backend/data/knowledge", alias="KNOWLEDGE_BASE_DIR")
+    knowledge_base_dir: str = Field(
+        default=str(PROJECT_ROOT / "backend" / "data" / "knowledge"),
+        alias="KNOWLEDGE_BASE_DIR",
+    )
     rag_index_name: str = Field(default="default", alias="RAG_INDEX_NAME")
     rag_chunk_size: int = Field(default=800, alias="RAG_CHUNK_SIZE")
     rag_chunk_overlap: int = Field(default=120, alias="RAG_CHUNK_OVERLAP")
@@ -79,6 +93,80 @@ class Settings(BaseSettings):
     lead_workflow_auto_need_analysis: bool = Field(default=True, alias="LEAD_WORKFLOW_AUTO_NEED_ANALYSIS")
     lead_workflow_auto_send_email: bool = Field(default=True, alias="LEAD_WORKFLOW_AUTO_SEND_EMAIL")
     lead_workflow_email_scene: str = Field(default="", alias="LEAD_WORKFLOW_EMAIL_SCENE")
+
+    @field_validator("knowledge_base_dir", mode="before")
+    @classmethod
+    def normalize_knowledge_base_dir(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
+        normalized = value.strip()
+        if not normalized:
+            return str(PROJECT_ROOT / "backend" / "data" / "knowledge")
+        path = Path(normalized)
+        if path.is_absolute():
+            return str(path)
+        return str((PROJECT_ROOT / path).resolve())
+
+    @field_validator("admin_accounts", mode="before")
+    @classmethod
+    def normalize_admin_accounts(cls, value: object) -> object:
+        if value in (None, ""):
+            return []
+        if isinstance(value, list):
+            return value
+        if isinstance(value, str):
+            raw = value.strip()
+            if not raw:
+                return []
+            parsed = json.loads(raw)
+            if not isinstance(parsed, list):
+                raise ValueError("ADMIN_ACCOUNTS must be a JSON array")
+            normalized: list[dict[str, str]] = []
+            for item in parsed:
+                if not isinstance(item, dict):
+                    raise ValueError("Each admin account must be an object")
+                normalized.append({str(k): "" if v is None else str(v).strip() for k, v in item.items()})
+            return normalized
+        return value
+
+    def get_admin_accounts(self) -> list[dict[str, str]]:
+        accounts: list[dict[str, str]] = []
+
+        if self.admin_username.strip() and self.admin_password and self.admin_email.strip():
+            accounts.append(
+                {
+                    "username": self.admin_username.strip(),
+                    "password": self.admin_password,
+                    "email": self.admin_email.strip().lower(),
+                    "full_name": self.admin_full_name.strip() or self.admin_username.strip(),
+                }
+            )
+
+        for item in self.admin_accounts:
+            username = item.get("username", "").strip()
+            password = item.get("password", "")
+            email = item.get("email", "").strip().lower()
+            if not username or not password or not email:
+                continue
+            accounts.append(
+                {
+                    "username": username,
+                    "password": password,
+                    "email": email,
+                    "full_name": item.get("full_name", "").strip() or username,
+                }
+            )
+
+        unique_accounts: list[dict[str, str]] = []
+        seen_usernames: set[str] = set()
+        for item in accounts:
+            username = item["username"]
+            if username in seen_usernames:
+                continue
+            seen_usernames.add(username)
+            unique_accounts.append(item)
+
+        return unique_accounts
 
     def get_async_database_url(self) -> str:
         url = self.database_url

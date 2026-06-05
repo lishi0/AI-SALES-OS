@@ -1,6 +1,7 @@
 from .activity_service import ActivityService
 from .ai_search_service import AISearchService
 from .agent_service import AgentService
+from .auth_service import AuthService
 from .company_service import CompanyService
 from .contact_service import ContactService
 from .customer_search_service import CustomerSearchService
@@ -14,6 +15,7 @@ __all__ = [
     "ActivityService",
     "AISearchService",
     "AgentService",
+    "AuthService",
     "CompanyService",
     "ContactService",
     "CustomerSearchService",

@@ -5,5 +5,6 @@ from models.contact import Contact
 from models.lead import Lead
 from models.opportunity import Opportunity
 from models.user import User
+from models.user_session import UserSession
 
-__all__ = ["Activity", "Base", "Company", "Contact", "Lead", "Opportunity", "User"]
+__all__ = ["Activity", "Base", "Company", "Contact", "Lead", "Opportunity", "User", "UserSession"]

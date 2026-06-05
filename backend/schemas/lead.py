@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import uuid
 from datetime import datetime
 
 from email_validator import EmailNotValidError, validate_email
@@ -12,11 +13,13 @@ class LeadBase(BaseModel):
     phone: str = Field(default="", max_length=50, description="手机号")
     source: str = Field(default="", max_length=100, description="线索来源")
     status: str = Field(default="", max_length=100, description="线索状态")
+    owner_id: uuid.UUID | None = Field(default=None, description="负责人用户ID")
+    owner_name: str = Field(default="", max_length=255, description="负责人")
     score: int = Field(default=0, ge=0, le=100, description="线索评分")
     company_id: int | None = Field(default=None, description="关联公司ID")
     contact_id: int | None = Field(default=None, description="关联联系人ID")
 
-    @field_validator("name", "email", "phone", "source", "status", mode="before")
+    @field_validator("name", "email", "phone", "source", "status", "owner_name", mode="before")
     @classmethod
     def normalize_text(cls, value: object) -> object:
         if isinstance(value, str):
@@ -58,11 +61,13 @@ class LeadUpdate(BaseModel):
     phone: str | None = Field(default=None, max_length=50, description="手机号")
     source: str | None = Field(default=None, max_length=100, description="线索来源")
     status: str | None = Field(default=None, max_length=100, description="线索状态")
+    owner_id: uuid.UUID | None = Field(default=None, description="负责人用户ID")
+    owner_name: str | None = Field(default=None, max_length=255, description="负责人")
     score: int | None = Field(default=None, ge=0, le=100, description="线索评分")
     company_id: int | None = Field(default=None, description="关联公司ID")
     contact_id: int | None = Field(default=None, description="关联联系人ID")
 
-    @field_validator("name", "email", "phone", "source", "status", mode="before")
+    @field_validator("name", "email", "phone", "source", "status", "owner_name", mode="before")
     @classmethod
     def normalize_optional_text(cls, value: object) -> object:
         if isinstance(value, str):
@@ -102,3 +107,21 @@ class LeadResponse(LeadBase):
     need_analysis_result: dict[str, object] = Field(default_factory=dict, description="需求分析结果")
     created_at: datetime
     updated_at: datetime
+
+
+class LeadAssignOwnerRequest(BaseModel):
+    owner_id: uuid.UUID = Field(description="负责人用户ID")
+
+
+class LeadBatchDeleteRequest(BaseModel):
+    lead_ids: list[int] = Field(min_length=1, description="待删除线索ID列表")
+
+
+class LeadBatchAssignOwnerRequest(BaseModel):
+    lead_ids: list[int] = Field(min_length=1, description="待分配线索ID列表")
+    owner_id: uuid.UUID = Field(description="负责人用户ID")
+
+
+class LeadBatchStatusRequest(BaseModel):
+    lead_ids: list[int] = Field(min_length=1, description="待更新线索ID列表")
+    status: str = Field(min_length=1, max_length=100, description="目标状态")

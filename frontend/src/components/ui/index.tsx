@@ -82,6 +82,23 @@ export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTML
   );
 });
 
+export const Checkbox = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Checkbox(
+  { className, ...props },
+  ref
+) {
+  return (
+    <input
+      ref={ref}
+      type="checkbox"
+      className={cn(
+        "h-4 w-4 rounded border border-slate-300 text-sky-600 outline-none transition focus:ring-2 focus:ring-sky-200",
+        className
+      )}
+      {...props}
+    />
+  );
+});
+
 export const Textarea = forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(
   function Textarea({ className, ...props }, ref) {
     return (

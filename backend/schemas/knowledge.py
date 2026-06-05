@@ -47,3 +47,7 @@ class KnowledgeSearchResponse(BaseModel):
     query: str
     total: int
     items: list[KnowledgeSearchResult] = Field(default_factory=list)
+
+
+class KnowledgeBatchDeleteRequest(BaseModel):
+    document_ids: list[str] = Field(min_length=1, description="待删除文档ID列表")

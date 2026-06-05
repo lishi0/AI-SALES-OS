@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { EmptyState, PageHeader } from "@/components/common";
 import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
 import { api, type Activity, type Company, type Contact, type Lead, type Opportunity } from "@/lib/api";
+import { getLeadStatusLabel, getMailStatusLabel } from "@/lib/labels";
 import { extractErrorMessage, formatCurrency, formatDate } from "@/lib/utils";
 
 function scoreTone(score: number) {
@@ -73,7 +74,7 @@ export default function LeadDetailPage() {
       {
         subject: "自动化开发信已触发",
         status: "mock",
-        message: "当前系统已自动触发邮件任务；若未配置 SMTP/Mailtrap，则以 mock 模式完成。",
+        message: "当前系统已自动触发邮件任务；若未配置 SMTP/Mailtrap，则以模拟发送模式完成。",
         time: lead.updated_at
       }
     ];
@@ -85,9 +86,14 @@ export default function LeadDetailPage() {
         title={lead ? `${lead.name} · 线索详情` : "线索详情"}
         description="查看线索的基础信息、关联联系人、评分结果、需求分析、邮件历史和活动记录。"
         action={
-          <Link href="/leads">
-            <Button variant="outline">返回线索列表</Button>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/lead-assignment">
+              <Button variant="ghost">进入线索分配</Button>
+            </Link>
+            <Link href="/leads">
+              <Button variant="outline">返回线索列表</Button>
+            </Link>
+          </div>
         }
       />
 
@@ -124,7 +130,7 @@ export default function LeadDetailPage() {
                 </div>
                 <div>
                   <div className="text-slate-500">状态</div>
-                  <div className="mt-1 font-medium text-slate-900">{lead.status || "-"}</div>
+                  <div className="mt-1 font-medium text-slate-900">{getLeadStatusLabel(lead.status)}</div>
                 </div>
                 <div>
                   <div className="text-slate-500">邮箱</div>
@@ -137,6 +143,10 @@ export default function LeadDetailPage() {
                 <div>
                   <div className="text-slate-500">来源</div>
                   <div className="mt-1 font-medium text-slate-900">{lead.source || "-"}</div>
+                </div>
+                <div>
+                  <div className="text-slate-500">负责人</div>
+                  <div className="mt-1 font-medium text-slate-900">{lead.owner_name || "-"}</div>
                 </div>
                 <div>
                   <div className="text-slate-500">更新时间</div>
@@ -253,7 +263,7 @@ export default function LeadDetailPage() {
                     <div key={index} className="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-4">
                       <div className="flex items-center justify-between gap-3">
                         <div className="font-medium text-slate-900">{item.subject}</div>
-                        <Badge tone="warning">{item.status}</Badge>
+                        <Badge tone="warning">{getMailStatusLabel(item.status)}</Badge>
                       </div>
                       <div className="mt-2 text-slate-600">{item.message}</div>
                       <div className="mt-2 text-xs text-slate-500">{formatDate(item.time)}</div>

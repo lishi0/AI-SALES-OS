@@ -7,6 +7,7 @@ from .ai_search import (
     AISearchRequest,
     AISearchResponse,
 )
+from .auth import LoginRequest, LoginResponse
 from .activity import ActivityBase, ActivityCreate, ActivityResponse, ActivityUpdate
 from .contact import ContactBase, ContactCreate, ContactResponse, ContactUpdate
 from .common import ResponseModel
@@ -25,9 +26,9 @@ from .knowledge import (
     KnowledgeSearchResult,
     KnowledgeUploadResponse,
 )
-from .lead import LeadBase, LeadCreate, LeadResponse, LeadUpdate
+from .lead import LeadAssignOwnerRequest, LeadBase, LeadCreate, LeadResponse, LeadUpdate
 from .opportunity import OpportunityBase, OpportunityCreate, OpportunityResponse, OpportunityUpdate
-from .user import UserCreate, UserRead
+from .user import UserCreate, UserRead, UserUpdate
 
 __all__ = [
     "ActivityBase",
@@ -55,6 +56,9 @@ __all__ = [
     "CustomerSearchResultItem",
     "KnowledgeDocumentItem",
     "KnowledgeDocumentListResponse",
+    "LoginRequest",
+    "LoginResponse",
+    "LeadAssignOwnerRequest",
     "KnowledgeSearchRequest",
     "KnowledgeSearchResponse",
     "KnowledgeSearchResult",
@@ -70,4 +74,5 @@ __all__ = [
     "ResponseModel",
     "UserCreate",
     "UserRead",
+    "UserUpdate",
 ]

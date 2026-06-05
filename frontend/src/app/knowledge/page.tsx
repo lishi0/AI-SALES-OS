@@ -1,11 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { EmptyState, PageHeader } from "@/components/common";
-import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Label, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableInner, TableRow, Textarea } from "@/components/ui";
-import { api, type KnowledgeDocument, type KnowledgeSearchResult } from "@/lib/api";
+import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, Checkbox, Input, Label, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableInner, TableRow, Textarea } from "@/components/ui";
+import { api, type BatchOperationResponse, type KnowledgeDocument, type KnowledgeSearchResult } from "@/lib/api";
 import { extractErrorMessage } from "@/lib/utils";
+
+function buildBatchSummary(action: string, result: BatchOperationResponse) {
+  const failedItems = result.items.filter((item) => !item.success).slice(0, 2);
+  const suffix =
+    failedItems.length > 0
+      ? ` 失败示例：${failedItems.map((item) => `${item.item_id}（${item.message || "执行失败"}）`).join("；")}`
+      : "";
+  return `${action}完成：成功 ${result.success_count} 条，失败 ${result.failure_count} 条。${suffix}`.trim();
+}
 
 export default function KnowledgePage() {
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
@@ -18,6 +27,8 @@ export default function KnowledgePage() {
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>([]);
+  const [batchDeleting, setBatchDeleting] = useState(false);
 
   async function loadDocuments() {
     setLoading(true);
@@ -35,6 +46,15 @@ export default function KnowledgePage() {
   useEffect(() => {
     void loadDocuments();
   }, []);
+
+  useEffect(() => {
+    setSelectedDocumentIds((prev) => prev.filter((id) => documents.some((document) => document.document_id === id)));
+  }, [documents]);
+
+  const allDocumentsChecked = useMemo(
+    () => documents.length > 0 && documents.every((document) => selectedDocumentIds.includes(document.document_id)),
+    [documents, selectedDocumentIds]
+  );
 
   async function handleUpload() {
     if (!selectedFile) return;
@@ -76,6 +96,32 @@ export default function KnowledgePage() {
       await loadDocuments();
     } catch (deleteError) {
       setError(extractErrorMessage(deleteError));
+    }
+  }
+
+  function toggleDocumentSelection(documentId: string, checked: boolean) {
+    setSelectedDocumentIds((prev) => {
+      if (checked) {
+        return prev.includes(documentId) ? prev : [...prev, documentId];
+      }
+      return prev.filter((id) => id !== documentId);
+    });
+  }
+
+  async function handleBatchDelete() {
+    if (selectedDocumentIds.length === 0) return;
+    setBatchDeleting(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const response = await api.batchDeleteKnowledgeDocuments({ document_ids: selectedDocumentIds });
+      setSuccess(buildBatchSummary("批量删除文档", response.data));
+      setSelectedDocumentIds([]);
+      await loadDocuments();
+    } catch (batchError) {
+      setError(extractErrorMessage(batchError));
+    } finally {
+      setBatchDeleting(false);
     }
   }
 
@@ -146,6 +192,24 @@ export default function KnowledgePage() {
           <CardTitle className="text-base">文档列表</CardTitle>
         </CardHeader>
         <CardContent>
+          {!loading && documents.length > 0 ? (
+            <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm">
+              <span className="font-medium text-sky-900">已选 {selectedDocumentIds.length} 个文档</span>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setSelectedDocumentIds(allDocumentsChecked ? [] : documents.map((document) => document.document_id))}
+              >
+                {allDocumentsChecked ? "取消全选" : "全选文档"}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setSelectedDocumentIds([])} disabled={selectedDocumentIds.length === 0}>
+                清空选择
+              </Button>
+              <Button size="sm" variant="destructive" onClick={() => void handleBatchDelete()} disabled={selectedDocumentIds.length === 0 || batchDeleting}>
+                {batchDeleting ? "删除中..." : "批量删除"}
+              </Button>
+            </div>
+          ) : null}
           {loading ? (
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {Array.from({ length: 3 }).map((_, index) => (
@@ -162,6 +226,13 @@ export default function KnowledgePage() {
               <TableInner>
                 <TableHead>
                   <tr>
+                    <TableHeaderCell className="w-12">
+                      <Checkbox
+                        checked={allDocumentsChecked}
+                        onChange={(event) => setSelectedDocumentIds(event.target.checked ? documents.map((document) => document.document_id) : [])}
+                        aria-label="全选知识库文档"
+                      />
+                    </TableHeaderCell>
                     <TableHeaderCell>文档</TableHeaderCell>
                     <TableHeaderCell>类型 / 切片数</TableHeaderCell>
                     <TableHeaderCell>文档 ID</TableHeaderCell>
@@ -171,6 +242,13 @@ export default function KnowledgePage() {
                 <TableBody>
                   {documents.map((document) => (
                     <TableRow key={document.document_id}>
+                      <TableCell>
+                        <Checkbox
+                          checked={selectedDocumentIds.includes(document.document_id)}
+                          onChange={(event) => toggleDocumentSelection(document.document_id, event.target.checked)}
+                          aria-label={`选择文档 ${document.file_name}`}
+                        />
+                      </TableCell>
                       <TableCell className="font-medium text-slate-900">{document.file_name}</TableCell>
                       <TableCell>
                         <div>{document.file_type}</div>

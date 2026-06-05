@@ -7,8 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
 from repositories import CompanyRepository
-from schemas.common import ResponseModel
-from schemas.company import CompanyCreate, CompanyResponse, CompanyUpdate
+from schemas.common import BatchOperationResponse, ResponseModel
+from schemas.company import CompanyBatchDeleteRequest, CompanyCreate, CompanyResponse, CompanyUpdate
 from services import CompanyService
 
 
@@ -63,3 +63,12 @@ async def delete_company(
 ) -> ResponseModel[dict[str, object]]:
     await service.delete(company_id)
     return ResponseModel.empty_ok("company deleted")
+
+
+@router.post("/batch/delete", response_model=ResponseModel[BatchOperationResponse])
+async def batch_delete_companies(
+    payload: CompanyBatchDeleteRequest,
+    service: Annotated[CompanyService, Depends(get_company_service)],
+) -> ResponseModel[BatchOperationResponse]:
+    result = await service.batch_delete(payload.company_ids)
+    return ResponseModel.ok(result)

@@ -16,6 +16,7 @@ from models.contact import Contact
 from models.lead import Lead
 from models.opportunity import Opportunity
 from models.user import User
+from models.user_session import UserSession
 
 
 config = context.config
@@ -30,7 +31,7 @@ def _get_database_url() -> str:
 
 
 target_metadata = Base.metadata
-_models = [User, Company, Contact, Lead, Opportunity, Activity]
+_models = [User, UserSession, Company, Contact, Lead, Opportunity, Activity]
 
 
 def run_migrations_offline() -> None:

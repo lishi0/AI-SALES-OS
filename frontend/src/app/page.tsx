@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { LoadingCards, PageHeader, SimpleBarChart, StatCard } from "@/components/common";
 import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, Input } from "@/components/ui";
 import { api, type CustomerSearchResponse, type KnowledgeDocumentList, type Lead, type Opportunity } from "@/lib/api";
+import { getHealthStatusLabel, getLeadStatusLabel } from "@/lib/labels";
 import { extractErrorMessage, formatCurrency } from "@/lib/utils";
 
 type DashboardState = {
@@ -72,7 +73,7 @@ export default function HomePage() {
       totalAmount,
       converted,
       qualified,
-      leadStatusData: Array.from(statusCount.entries()).map(([label, value]) => ({ label, value })),
+      leadStatusData: Array.from(statusCount.entries()).map(([label, value]) => ({ label: getLeadStatusLabel(label), value })),
       stageData: Array.from(stageCount.entries()).map(([label, value]) => ({ label, value })),
       topLeads: [...leads].sort((a, b) => b.score - a.score).slice(0, 5)
     };
@@ -209,7 +210,7 @@ export default function HomePage() {
               <CardContent className="space-y-4 text-sm">
                 <div className="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3">
                   <div className="text-slate-500">后端健康状态</div>
-                  <div className="mt-1 font-semibold text-slate-900">{data?.health.status ?? "-"}</div>
+                  <div className="mt-1 font-semibold text-slate-900">{getHealthStatusLabel(data?.health.status)}</div>
                 </div>
                 <div className="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3">
                   <div className="text-slate-500">知识库文档数</div>

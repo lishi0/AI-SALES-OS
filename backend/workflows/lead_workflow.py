@@ -271,6 +271,8 @@ class LeadAutomationWorkflow:
                 "phone": event.phone,
                 "source": event.source,
                 "status": event.status,
+                "owner_id": event.owner_id,
+                "owner_name": event.owner_name,
                 "score": event.score,
                 "company_id": event.company_id,
                 "contact_id": event.contact_id,

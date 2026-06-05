@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import date
 from typing import Any
+from uuid import UUID
 
 from pydantic import Field
 
@@ -17,6 +18,8 @@ class LeadCreatedEvent(BaseEvent):
     phone: str = Field(default="", description="线索电话")
     source: str = Field(default="", description="线索来源")
     status: str = Field(default="", description="线索状态")
+    owner_id: UUID | None = Field(default=None, description="负责人用户ID")
+    owner_name: str = Field(default="", description="负责人")
     score: int = Field(default=0, ge=0, le=100, description="线索当前分数")
     company_id: int | None = Field(default=None, description="关联公司ID")
     contact_id: int | None = Field(default=None, description="关联联系人ID")

@@ -1,34 +1,83 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useMemo, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 
+import { useAuth } from "@/components/auth-provider";
 import { navItems } from "@/lib/navigation";
+import { getSessionRoleLabel } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
-import { Button } from "@/components/ui";
+import { Badge, Button } from "@/components/ui";
+
+const adminOnlyPrefixes = ["/admin", "/lead-assignment"];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { session, isLoading, isAuthenticated, isAdmin, logout } = useAuth();
+
+  const isLoginPage = pathname === "/login";
+  const requiresAdmin = adminOnlyPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+
+  useEffect(() => {
+    if (isLoading || isLoginPage) return;
+    if (!isAuthenticated) {
+      router.replace(`/login?next=${encodeURIComponent(pathname || "/")}`);
+      return;
+    }
+    if (requiresAdmin && !isAdmin) {
+      router.replace("/");
+    }
+  }, [isAdmin, isAuthenticated, isLoading, isLoginPage, pathname, requiresAdmin, router]);
+
+  const visibleNavItems = useMemo(
+    () => navItems.filter((item) => !item.roles || (session ? item.roles.includes(session.role) : false)),
+    [session]
+  );
 
   const current = useMemo(
-    () => navItems.find((item) => (item.href === "/" ? pathname === "/" : pathname.startsWith(item.href))),
-    [pathname]
+    () => visibleNavItems.find((item) => (item.href === "/" ? pathname === "/" : pathname.startsWith(item.href))),
+    [pathname, visibleNavItems]
   );
+
+  if (isLoginPage) {
+    return (
+      <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(59,130,246,0.18),_transparent_32%),linear-gradient(180deg,_#f8fbff_0%,_#eef4ff_46%,_#f8fafc_100%)] text-slate-900">
+        {children}
+      </div>
+    );
+  }
+
+  if (isLoading || !isAuthenticated || (requiresAdmin && !isAdmin)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[radial-gradient(circle_at_top_left,_rgba(59,130,246,0.18),_transparent_32%),linear-gradient(180deg,_#f8fbff_0%,_#eef4ff_46%,_#f8fafc_100%)] px-6 text-slate-900">
+        <div className="w-full max-w-md rounded-3xl border border-white/70 bg-white/85 p-8 text-center shadow-xl shadow-slate-200/40">
+          <div className="text-sm font-medium text-sky-700">正在校验登录态</div>
+          <div className="mt-3 text-sm leading-6 text-slate-500">系统会根据当前会话自动跳转到可访问页面。</div>
+        </div>
+      </div>
+    );
+  }
+
+  function handleLogout() {
+    logout();
+    router.replace("/login");
+  }
 
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(59,130,246,0.18),_transparent_32%),linear-gradient(180deg,_#f8fbff_0%,_#eef4ff_46%,_#f8fafc_100%)] text-slate-900">
       <div className="mx-auto flex min-h-screen w-full max-w-[1600px]">
         <aside className="hidden w-72 border-r border-white/70 bg-slate-950 text-slate-100 shadow-2xl shadow-slate-900/10 lg:flex lg:flex-col">
           <div className="border-b border-white/10 px-6 py-6">
-            <div className="text-xs uppercase tracking-[0.35em] text-sky-300">AI Sales OS</div>
+            <div className="text-xs uppercase tracking-[0.35em] text-sky-300">AI SALES OS</div>
             <div className="mt-3 text-2xl font-semibold">智能销售中台</div>
-            <p className="mt-2 text-sm leading-6 text-slate-400">覆盖线索、商机、知识库与 Agent 的统一工作台。</p>
+            <p className="mt-2 text-sm leading-6 text-slate-400">覆盖登录鉴权、线索管理、知识库与 Agent 的统一工作台。</p>
           </div>
           <nav className="flex-1 space-y-2 px-4 py-6">
-            {navItems.map((item) => {
+            {visibleNavItems.map((item) => {
               const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
               return (
                 <Link
@@ -61,8 +110,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <h1 className="text-lg font-semibold text-slate-900">{current?.title ?? "AI-SALES-OS"}</h1>
                 </div>
               </div>
-              <div className="rounded-full border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-medium text-sky-700">
-                前后端联通中
+              <div className="flex items-center gap-3">
+                <div className="hidden items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2 text-right sm:flex">
+                  <div>
+                    <div className="text-sm font-medium text-slate-900">{session.fullName}</div>
+                    <div className="text-xs text-slate-500">{session.email}</div>
+                  </div>
+                  <Badge tone={session.role === "admin" ? "warning" : "info"}>{getSessionRoleLabel(session.role)}</Badge>
+                </div>
+                <div className="rounded-full border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-medium text-sky-700">
+                  鉴权已生效
+                </div>
+                <Button variant="outline" onClick={handleLogout}>
+                  退出登录
+                </Button>
               </div>
             </div>
           </header>
@@ -76,15 +137,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="h-full w-80 border-r border-white/10 bg-slate-950 p-4 text-slate-100 shadow-2xl" onClick={(event) => event.stopPropagation()}>
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <div className="text-xs uppercase tracking-[0.35em] text-sky-300">AI Sales OS</div>
+                <div className="text-xs uppercase tracking-[0.35em] text-sky-300">AI SALES OS</div>
                 <div className="mt-2 text-xl font-semibold">导航</div>
               </div>
               <Button variant="ghost" className="text-slate-100 hover:bg-white/10" onClick={() => setMobileOpen(false)}>
                 关闭
               </Button>
             </div>
+            <div className="mb-4 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm">
+              <div className="font-medium text-white">{session.fullName}</div>
+              <div className="mt-1 text-xs text-slate-400">{session.email}</div>
+              <div className="mt-2">
+                <Badge tone={session.role === "admin" ? "warning" : "info"}>{getSessionRoleLabel(session.role)}</Badge>
+              </div>
+            </div>
             <div className="space-y-2">
-              {navItems.map((item) => {
+              {visibleNavItems.map((item) => {
                 const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
                 return (
                   <Link
@@ -103,6 +171,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </Link>
                 );
               })}
+            </div>
+            <div className="mt-4">
+              <Button variant="outline" className="w-full border-white/10 bg-white/5 text-white hover:bg-white/10" onClick={handleLogout}>
+                退出登录
+              </Button>
             </div>
           </div>
         </div>

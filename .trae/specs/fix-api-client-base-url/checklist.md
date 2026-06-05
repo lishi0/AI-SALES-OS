@@ -1,0 +1,5 @@
+- [x] `api.ts` 的基址解析实现符合 spec 中的浏览器端相对路径要求
+- [x] 浏览器端默认不会因为 `NEXT_PUBLIC_API_BASE_URL` 而绕过 Next.js `/api` rewrite
+- [x] 现有 API 封装方法在修复后保持调用签名不变
+- [x] 至少一个 JSON 请求与一个 `FormData` 请求经过验证可使用统一 URL 解析逻辑
+- [x] 相关文件修改后无新增诊断错误

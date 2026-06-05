@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { PageHeader } from "@/components/common";
-import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, Input } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, Checkbox, Dialog, Input, Label } from "@/components/ui";
 import { api, type AISearchAddToCRMResponse, type AISearchExternalCompany, type AISearchResponse } from "@/lib/api";
+import { normalizeText } from "@/lib/utils";
 import { extractErrorMessage } from "@/lib/utils";
 
 const exampleQueries = [
@@ -13,6 +14,21 @@ const exampleQueries = [
   "找制造业、1000 人以上、适合做销售数字化改造的企业",
   "找出海企业、CRM 协同需求强、适合优先触达的目标客户",
 ];
+
+type ImportFormState = {
+  lead_name: string;
+  owner_name: string;
+  contact_name: string;
+  contact_email: string;
+  contact_phone: string;
+  contact_position: string;
+};
+
+type BatchImportFormState = {
+  lead_name_prefix: string;
+  owner_name: string;
+  contact_position: string;
+};
 
 export default function AISearchPage() {
   const [query, setQuery] = useState("");
@@ -25,19 +41,65 @@ export default function AISearchPage() {
     message: string;
     data?: AISearchAddToCRMResponse;
   } | null>(null);
+  const [selectedCompanyKeys, setSelectedCompanyKeys] = useState<string[]>([]);
+  const [selectedCompany, setSelectedCompany] = useState<AISearchExternalCompany | null>(null);
+  const [batchImporting, setBatchImporting] = useState(false);
+  const [importForm, setImportForm] = useState<ImportFormState>({
+    lead_name: "",
+    owner_name: "",
+    contact_name: "",
+    contact_email: "",
+    contact_phone: "",
+    contact_position: "业务负责人"
+  });
+  const [batchImportForm, setBatchImportForm] = useState<BatchImportFormState>({
+    lead_name_prefix: "",
+    owner_name: "",
+    contact_position: "业务负责人"
+  });
 
   function getCompanyKey(company: AISearchExternalCompany) {
     return company.website || company.name;
   }
 
-  async function handleSearch(nextQuery?: string) {
+  function buildHighlightHref(kind: "leads" | "companies" | "contacts", data: AISearchAddToCRMResponse) {
+    if (kind === "leads") {
+      return `/leads?source=ai-search-import&highlightLead=${data.lead_id}`;
+    }
+    if (kind === "companies") {
+      return `/companies?source=ai-search-import&highlightCompany=${data.company_id}`;
+    }
+    return `/contacts?source=ai-search-import&highlightContact=${data.contact_id ?? ""}`;
+  }
+
+  function resetImportForm(company: AISearchExternalCompany) {
+    setImportForm({
+      lead_name: company.name,
+      owner_name: "",
+      contact_name: `${company.name} 业务负责人`,
+      contact_email: "",
+      contact_phone: "",
+      contact_position: "业务负责人"
+    });
+  }
+
+  function openImportDialog(company: AISearchExternalCompany) {
+    setSelectedCompany(company);
+    resetImportForm(company);
+    setImportFeedback(null);
+    setError(null);
+  }
+
+  async function handleSearch(nextQuery?: string, options?: { preserveFeedback?: boolean }) {
     const resolvedQuery = (nextQuery ?? query).trim();
     if (!resolvedQuery) return;
     if (nextQuery) setQuery(resolvedQuery);
 
     setLoading(true);
     setError(null);
-    setImportFeedback(null);
+    if (!options?.preserveFeedback) {
+      setImportFeedback(null);
+    }
     try {
       const response = await api.searchAI({
         query: resolvedQuery,
@@ -53,7 +115,9 @@ export default function AISearchPage() {
     }
   }
 
-  async function handleAddToCRM(company: AISearchExternalCompany) {
+  async function handleAddToCRM() {
+    if (!selectedCompany) return;
+    const company = selectedCompany;
     const companyKey = getCompanyKey(company);
     setImportingKey(companyKey);
     setImportFeedback(null);
@@ -69,14 +133,20 @@ export default function AISearchPage() {
         why_matched: company.why_matched,
         signals: company.signals,
         source_label: company.source_label,
-        lead_name: company.name,
+        lead_name: importForm.lead_name,
+        owner_name: importForm.owner_name,
+        contact_name: importForm.contact_name,
+        contact_email: importForm.contact_email,
+        contact_phone: importForm.contact_phone,
+        contact_position: importForm.contact_position
       });
       setImportFeedback({
         tone: "success",
         message: response.data.message,
         data: response.data,
       });
-      await handleSearch(result?.query ?? query);
+      setSelectedCompany(null);
+      await handleSearch(result?.query ?? query, { preserveFeedback: true });
     } catch (importError) {
       setImportFeedback({
         tone: "danger",
@@ -84,6 +154,75 @@ export default function AISearchPage() {
       });
     } finally {
       setImportingKey(null);
+    }
+  }
+
+  useEffect(() => {
+    const externalKeys = new Set((result?.external_companies ?? []).map((company) => getCompanyKey(company)));
+    setSelectedCompanyKeys((prev) => prev.filter((key) => externalKeys.has(key)));
+  }, [result]);
+
+  const selectedCompanies = useMemo(() => {
+    const companies = result?.external_companies ?? [];
+    const selectedSet = new Set(selectedCompanyKeys);
+    return companies.filter((company) => selectedSet.has(getCompanyKey(company)));
+  }, [result, selectedCompanyKeys]);
+
+  const allExternalChecked =
+    (result?.external_companies.length ?? 0) > 0 &&
+    (result?.external_companies ?? []).every((company) => selectedCompanyKeys.includes(getCompanyKey(company)));
+
+  function toggleCompanySelection(company: AISearchExternalCompany, checked: boolean) {
+    const companyKey = getCompanyKey(company);
+    setSelectedCompanyKeys((prev) => {
+      if (checked) {
+        return prev.includes(companyKey) ? prev : [...prev, companyKey];
+      }
+      return prev.filter((key) => key !== companyKey);
+    });
+  }
+
+  async function handleBatchAddToCRM() {
+    if (selectedCompanies.length === 0) return;
+    setBatchImporting(true);
+    setImportFeedback(null);
+    setError(null);
+    try {
+      const prefix = normalizeText(batchImportForm.lead_name_prefix);
+      const ownerName = normalizeText(batchImportForm.owner_name);
+      const contactPosition = normalizeText(batchImportForm.contact_position) || "业务负责人";
+      const response = await api.batchAddAISearchResultsToCRM({
+        items: selectedCompanies.map((company) => ({
+          name: company.name,
+          website: company.website,
+          location: company.location,
+          industry: company.industry,
+          company_size: company.company_size,
+          summary: company.summary,
+          why_matched: company.why_matched,
+          signals: company.signals,
+          source_label: company.source_label,
+          lead_name: prefix ? `${prefix} ${company.name}` : company.name,
+          owner_name: ownerName,
+          contact_name: `${company.name} 业务负责人`,
+          contact_email: "",
+          contact_phone: "",
+          contact_position: contactPosition
+        }))
+      });
+      setImportFeedback({
+        tone: response.data.failure_count > 0 ? "danger" : "success",
+        message: `批量加入 CRM 完成：成功 ${response.data.success_count} 家，失败 ${response.data.failure_count} 家。`
+      });
+      setSelectedCompanyKeys([]);
+      await handleSearch(result?.query ?? query, { preserveFeedback: true });
+    } catch (batchError) {
+      setImportFeedback({
+        tone: "danger",
+        message: extractErrorMessage(batchError)
+      });
+    } finally {
+      setBatchImporting(false);
     }
   }
 
@@ -97,14 +236,33 @@ export default function AISearchPage() {
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {importFeedback ? (
         <Alert tone={importFeedback.tone}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{importFeedback.message}</span>
+          <div className="space-y-3">
+            <div>{importFeedback.message}</div>
             {importFeedback.data ? (
-              <Link href={importFeedback.data.detail_path || `/leads/${importFeedback.data.lead_id}`}>
-                <Button size="sm" variant="secondary">
-                  查看线索详情
-                </Button>
-              </Link>
+              <div className="flex flex-wrap gap-2">
+                <Link href={importFeedback.data.detail_path || `/leads/${importFeedback.data.lead_id}`}>
+                  <Button size="sm" variant="secondary">
+                    查看线索详情
+                  </Button>
+                </Link>
+                <Link href={buildHighlightHref("leads", importFeedback.data)}>
+                  <Button size="sm" variant="outline">
+                    在线索列表高亮
+                  </Button>
+                </Link>
+                <Link href={buildHighlightHref("companies", importFeedback.data)}>
+                  <Button size="sm" variant="outline">
+                    在公司列表高亮
+                  </Button>
+                </Link>
+                {importFeedback.data.contact_id ? (
+                  <Link href={buildHighlightHref("contacts", importFeedback.data)}>
+                    <Button size="sm" variant="outline">
+                      在联系人列表高亮
+                    </Button>
+                  </Link>
+                ) : null}
+              </div>
             ) : null}
           </div>
         </Alert>
@@ -202,6 +360,59 @@ export default function AISearchPage() {
                 <CardTitle className="text-base">模拟全网企业搜索结果</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
+                {result.external_companies.length > 0 ? (
+                  <div className="rounded-2xl border border-sky-100 bg-sky-50 p-4">
+                    <div className="flex flex-wrap items-center gap-3 text-sm">
+                      <span className="font-medium text-sky-900">已选 {selectedCompanyKeys.length} 家企业</span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setSelectedCompanyKeys(
+                            allExternalChecked ? [] : result.external_companies.map((company) => getCompanyKey(company))
+                          )
+                        }
+                      >
+                        {allExternalChecked ? "取消全选" : "全选外部企业"}
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setSelectedCompanyKeys([])} disabled={selectedCompanyKeys.length === 0}>
+                        清空选择
+                      </Button>
+                    </div>
+                    <div className="mt-4 grid gap-3 md:grid-cols-3">
+                      <div className="space-y-2">
+                        <Label>线索名前缀</Label>
+                        <Input
+                          value={batchImportForm.lead_name_prefix}
+                          onChange={(event) => setBatchImportForm((prev) => ({ ...prev, lead_name_prefix: event.target.value }))}
+                          placeholder="例如：重点跟进"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>统一负责人</Label>
+                        <Input
+                          value={batchImportForm.owner_name}
+                          onChange={(event) => setBatchImportForm((prev) => ({ ...prev, owner_name: event.target.value }))}
+                          placeholder="例如：华东销售负责人"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>联系人职位</Label>
+                        <Input
+                          value={batchImportForm.contact_position}
+                          onChange={(event) => setBatchImportForm((prev) => ({ ...prev, contact_position: event.target.value }))}
+                          placeholder="默认自动生成业务负责人"
+                        />
+                      </div>
+                    </div>
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+                      <span>批量导入会自动生成联系人姓名，格式为“公司名 + 业务负责人”。</span>
+                      <Button onClick={() => void handleBatchAddToCRM()} disabled={selectedCompanyKeys.length === 0 || batchImporting || loading}>
+                        {batchImporting ? "批量加入中..." : "批量加入 CRM"}
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
                 {result.external_companies.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-8 text-sm text-slate-500">当前没有生成外部企业候选。</div>
                 ) : (
@@ -212,10 +423,17 @@ export default function AISearchPage() {
                     return (
                     <div key={`${company.name}-${company.website}`} className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
                       <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                          <div className="font-semibold text-slate-900">{company.name}</div>
-                          <div className="mt-1 text-xs text-slate-500">
-                            {company.location || "未知地区"} · {company.industry || "未知行业"} · {company.company_size || "未知规模"}
+                        <div className="flex items-start gap-3">
+                          <Checkbox
+                            checked={selectedCompanyKeys.includes(companyKey)}
+                            onChange={(event) => toggleCompanySelection(company, event.target.checked)}
+                            aria-label={`选择企业 ${company.name}`}
+                          />
+                          <div>
+                            <div className="font-semibold text-slate-900">{company.name}</div>
+                            <div className="mt-1 text-xs text-slate-500">
+                              {company.location || "未知地区"} · {company.industry || "未知行业"} · {company.company_size || "未知规模"}
+                            </div>
                           </div>
                         </div>
                         <Badge tone="info">{company.confidence} 分</Badge>
@@ -233,10 +451,10 @@ export default function AISearchPage() {
                       <div className="mt-4 flex flex-wrap gap-3">
                         <Button
                           size="sm"
-                          onClick={() => void handleAddToCRM(company)}
+                          onClick={() => openImportDialog(company)}
                           disabled={isImporting || loading}
                         >
-                          {isImporting ? "加入中..." : "一键加入 CRM"}
+                          {isImporting ? "加入中..." : "加入 CRM"}
                         </Button>
                         <Link href="/companies">
                           <Button size="sm" variant="ghost">
@@ -348,6 +566,75 @@ export default function AISearchPage() {
           </CardContent>
         </Card>
       )}
+
+      <Dialog
+        open={Boolean(selectedCompany)}
+        onClose={() => setSelectedCompany(null)}
+        title={selectedCompany ? `导入 ${selectedCompany.name}` : "加入 CRM"}
+        description="系统会自动创建或复用公司、联系人和线索。你可以在导入前自定义线索名称、负责人和联系人信息。"
+      >
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-2">
+            <Label>线索名称</Label>
+            <Input
+              value={importForm.lead_name}
+              onChange={(event) => setImportForm((prev) => ({ ...prev, lead_name: event.target.value }))}
+              placeholder="请输入线索名称"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>负责人</Label>
+            <Input
+              value={importForm.owner_name}
+              onChange={(event) => setImportForm((prev) => ({ ...prev, owner_name: event.target.value }))}
+              placeholder="例如：华东区销售负责人"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>联系人姓名</Label>
+            <Input
+              value={importForm.contact_name}
+              onChange={(event) => setImportForm((prev) => ({ ...prev, contact_name: event.target.value }))}
+              placeholder="默认自动生成联系人"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>联系人职位</Label>
+            <Input
+              value={importForm.contact_position}
+              onChange={(event) => setImportForm((prev) => ({ ...prev, contact_position: event.target.value }))}
+              placeholder="例如：销售负责人"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>联系人邮箱</Label>
+            <Input
+              value={importForm.contact_email}
+              onChange={(event) => setImportForm((prev) => ({ ...prev, contact_email: event.target.value }))}
+              placeholder="可选"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>联系人手机号</Label>
+            <Input
+              value={importForm.contact_phone}
+              onChange={(event) => setImportForm((prev) => ({ ...prev, contact_phone: event.target.value }))}
+              placeholder="可选"
+            />
+          </div>
+        </div>
+        <div className="mt-6 rounded-2xl border border-slate-100 bg-slate-50 p-4 text-sm text-slate-600">
+          公司会按官网或名称去重，联系人会按公司内的邮箱、电话或姓名复用，线索会按公司 + 线索名称或来源复用。
+        </div>
+        <div className="mt-6 flex justify-end gap-3">
+          <Button variant="outline" onClick={() => setSelectedCompany(null)}>
+            取消
+          </Button>
+          <Button onClick={() => void handleAddToCRM()} disabled={!importForm.lead_name.trim() || importingKey !== null}>
+            {importingKey ? "加入中..." : "确认加入 CRM"}
+          </Button>
+        </div>
+      </Dialog>
     </div>
   );
 }

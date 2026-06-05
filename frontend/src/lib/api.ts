@@ -4,6 +4,19 @@ export type ApiResponse<T> = {
   message: string;
 };
 
+export type BatchItemResult = {
+  item_id: string;
+  success: boolean;
+  message: string;
+};
+
+export type BatchOperationResponse = {
+  total: number;
+  success_count: number;
+  failure_count: number;
+  items: BatchItemResult[];
+};
+
 export class ApiError extends Error {
   status: number;
   payload: unknown;
@@ -21,6 +34,23 @@ type RequestOptions = RequestInit & { query?: Record<string, QueryValue> };
 
 export type HealthData = { status: string; app: string; env: string };
 
+export type User = {
+  id: string;
+  username: string;
+  email: string;
+  full_name: string;
+  role: "admin" | "user";
+  is_active: boolean;
+  last_login_at: string | null;
+  created_at: string;
+};
+
+export type LoginResponse = {
+  access_token: string;
+  expires_in: number;
+  user: User;
+};
+
 export type Company = {
   id: number;
   name: string;
@@ -28,6 +58,8 @@ export type Company = {
   size: string;
   website: string;
   address: string;
+  research_summary: string;
+  research_result: Record<string, unknown>;
   created_at: string;
   updated_at: string;
 };
@@ -50,6 +82,8 @@ export type Lead = {
   phone: string;
   source: string;
   status: string;
+  owner_id?: string | null;
+  owner_name: string;
   score: number;
   need_analysis_summary: string;
   need_analysis_result: {
@@ -231,9 +265,12 @@ export type AISearchResponse = {
 export type AISearchAddToCRMResponse = {
   company_id: number;
   company_name: string;
+  contact_id: number | null;
+  contact_name: string;
   lead_id: number;
   lead_name: string;
   created_company: boolean;
+  created_contact: boolean;
   created_lead: boolean;
   source: string;
   detail_path: string;
@@ -262,11 +299,29 @@ function getBaseUrl(): string {
 }
 
 function buildHeaders(body: RequestInit["body"], headers?: HeadersInit) {
+  const authHeaders: Record<string, string> = {};
+  if (typeof window !== "undefined") {
+    const raw = window.localStorage.getItem("ai-sales-os-auth-session");
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as { accessToken?: string };
+        if (parsed.accessToken) {
+          authHeaders.Authorization = `Bearer ${parsed.accessToken}`;
+        }
+      } catch {
+        // Ignore malformed local session cache and continue unauthenticated.
+      }
+    }
+  }
   if (body instanceof FormData) {
-    return headers;
+    return {
+      ...authHeaders,
+      ...(headers ?? {})
+    };
   }
   return {
     "Content-Type": "application/json",
+    ...authHeaders,
     ...(headers ?? {})
   };
 }
@@ -327,21 +382,56 @@ export async function apiDelete<T>(path: string) {
 export const api = {
   getHealth: () => apiGet<HealthData>("/api/v1/health"),
 
+  login: (payload: { username: string; password: string }) => apiPost<LoginResponse>("/api/v1/auth/login", payload),
+  getMe: () => apiGet<User>("/api/v1/auth/me"),
+
+  getUsers: () => apiGet<User[]>("/api/v1/users"),
+  createUser: (payload: {
+    username: string;
+    email: string;
+    full_name: string;
+    password: string;
+    role?: "admin" | "user";
+    is_active?: boolean;
+  }) => apiPost<User>("/api/v1/users", payload),
+  updateUser: (
+    id: string,
+    payload: Partial<Pick<User, "email" | "full_name" | "role" | "is_active">> & { password?: string }
+  ) => apiPut<User>(`/api/v1/users/${id}`, payload),
+  deleteUser: (id: string) => apiDelete<Record<string, unknown>>(`/api/v1/users/${id}`),
+  batchDeleteUsers: (payload: { user_ids: string[] }) =>
+    apiPost<BatchOperationResponse>("/api/v1/users/batch/delete", payload),
+  batchSetUsersActive: (payload: { user_ids: string[]; is_active: boolean }) =>
+    apiPost<BatchOperationResponse>("/api/v1/users/batch/set-active", payload),
+
   getCompanies: () => apiGet<Company[]>("/api/v1/companies"),
   createCompany: (payload: Partial<Company>) => apiPost<Company>("/api/v1/companies", payload),
   updateCompany: (id: number, payload: Partial<Company>) => apiPut<Company>(`/api/v1/companies/${id}`, payload),
   deleteCompany: (id: number) => apiDelete<Record<string, unknown>>(`/api/v1/companies/${id}`),
+  batchDeleteCompanies: (payload: { company_ids: number[] }) =>
+    apiPost<BatchOperationResponse>("/api/v1/companies/batch/delete", payload),
 
   getContacts: () => apiGet<Contact[]>("/api/v1/contacts"),
   createContact: (payload: Partial<Contact>) => apiPost<Contact>("/api/v1/contacts", payload),
   updateContact: (id: number, payload: Partial<Contact>) => apiPut<Contact>(`/api/v1/contacts/${id}`, payload),
   deleteContact: (id: number) => apiDelete<Record<string, unknown>>(`/api/v1/contacts/${id}`),
+  batchDeleteContacts: (payload: { contact_ids: number[] }) =>
+    apiPost<BatchOperationResponse>("/api/v1/contacts/batch/delete", payload),
+  batchSetContactsCompany: (payload: { contact_ids: number[]; company_id: number | null }) =>
+    apiPost<BatchOperationResponse>("/api/v1/contacts/batch/set-company", payload),
 
   getLeads: () => apiGet<Lead[]>("/api/v1/leads"),
   getLeadById: (id: number | string) => apiGet<Lead>(`/api/v1/leads/${id}`),
   createLead: (payload: Partial<Lead>) => apiPost<Lead>("/api/v1/leads", payload),
   updateLead: (id: number, payload: Partial<Lead>) => apiPut<Lead>(`/api/v1/leads/${id}`, payload),
+  assignLeadOwner: (id: number, payload: { owner_id: string }) => apiPost<Lead>(`/api/v1/leads/${id}/assign-owner`, payload),
   deleteLead: (id: number) => apiDelete<Record<string, unknown>>(`/api/v1/leads/${id}`),
+  batchDeleteLeads: (payload: { lead_ids: number[] }) =>
+    apiPost<BatchOperationResponse>("/api/v1/leads/batch/delete", payload),
+  batchAssignLeadOwner: (payload: { lead_ids: number[]; owner_id: string }) =>
+    apiPost<BatchOperationResponse>("/api/v1/leads/batch/assign-owner", payload),
+  batchUpdateLeadStatus: (payload: { lead_ids: number[]; status: string }) =>
+    apiPost<BatchOperationResponse>("/api/v1/leads/batch/status", payload),
 
   getOpportunities: () => apiGet<Opportunity[]>("/api/v1/opportunities"),
   createOpportunity: (payload: Partial<Opportunity>) => apiPost<Opportunity>("/api/v1/opportunities", payload),
@@ -362,6 +452,8 @@ export const api = {
   },
   deleteKnowledgeDocument: (documentId: string) =>
     apiDelete<Record<string, unknown>>(`/api/v1/knowledge/documents/${documentId}`),
+  batchDeleteKnowledgeDocuments: (payload: { document_ids: string[] }) =>
+    apiPost<BatchOperationResponse>("/api/v1/knowledge/documents/batch-delete", payload),
 
   getAgents: () => apiGet<string[]>("/api/v1/agents"),
   runAgent: (name: string, payload: Record<string, unknown>) => apiPost<AgentResult>(`/api/v1/agents/${name}:run`, payload),
@@ -380,7 +472,31 @@ export const api = {
     signals?: string[];
     source_label?: string;
     lead_name?: string;
+    owner_name?: string;
+    contact_name?: string;
+    contact_email?: string;
+    contact_phone?: string;
+    contact_position?: string;
   }) => apiPost<AISearchAddToCRMResponse>("/api/v1/ai-search/add-to-crm", payload),
+  batchAddAISearchResultsToCRM: (payload: {
+    items: Array<{
+      name: string;
+      website?: string;
+      location?: string;
+      industry?: string;
+      company_size?: string;
+      summary?: string;
+      why_matched?: string[];
+      signals?: string[];
+      source_label?: string;
+      lead_name?: string;
+      owner_name?: string;
+      contact_name?: string;
+      contact_email?: string;
+      contact_phone?: string;
+      contact_position?: string;
+    }>;
+  }) => apiPost<BatchOperationResponse>("/api/v1/ai-search/add-to-crm-batch", payload),
 
   searchCustomers: (payload: { query: string; limit?: number }) =>
     apiPost<CustomerSearchResponse>("/api/v1/customer-search/query", payload)

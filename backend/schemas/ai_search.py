@@ -67,15 +67,27 @@ class AISearchAddToCRMRequest(BaseModel):
     signals: list[str] = Field(default_factory=list, description="公开信号")
     source_label: str = Field(default="mock-web", max_length=100, description="来源标记")
     lead_name: str = Field(default="", max_length=255, description="要创建的线索名称")
+    owner_name: str = Field(default="", max_length=255, description="线索负责人")
+    contact_name: str = Field(default="", max_length=255, description="联系人姓名")
+    contact_email: str = Field(default="", max_length=320, description="联系人邮箱")
+    contact_phone: str = Field(default="", max_length=50, description="联系人手机号")
+    contact_position: str = Field(default="", max_length=100, description="联系人职位")
 
 
 class AISearchAddToCRMResponse(BaseModel):
     company_id: int
     company_name: str
+    contact_id: int | None = None
+    contact_name: str = ""
     lead_id: int
     lead_name: str
     created_company: bool = False
+    created_contact: bool = False
     created_lead: bool = False
     source: str = ""
     detail_path: str = ""
     message: str = ""
+
+
+class AISearchBatchAddToCRMRequest(BaseModel):
+    items: list[AISearchAddToCRMRequest] = Field(min_length=1, description="批量加入 CRM 的企业列表")

@@ -6,6 +6,7 @@ from core.exceptions import BadRequestError, NotFoundError
 from knowledge.ingestion import IngestionResult, KnowledgeIngestionService
 from rag.retriever import HybridRetriever
 from rag.vector_store import RetrievalResult, VectorRecord
+from schemas.common import BatchItemResult, BatchOperationResponse
 from schemas.knowledge import KnowledgeDocumentItem, KnowledgeSearchRequest
 
 
@@ -55,6 +56,17 @@ class KnowledgeService:
         if deleted_count <= 0:
             raise NotFoundError("document not found")
         return deleted_count
+
+    async def batch_delete_documents(self, document_ids: list[str]) -> BatchOperationResponse:
+        items: list[BatchItemResult] = []
+        for document_id in document_ids:
+            try:
+                await self.delete_document(document_id)
+            except Exception as exc:  # noqa: BLE001
+                items.append(BatchItemResult(item_id=document_id, success=False, message=str(exc)))
+            else:
+                items.append(BatchItemResult(item_id=document_id, success=True, message="document deleted"))
+        return BatchOperationResponse.from_results(items)
 
     def _group_records_by_document(self, records: list[VectorRecord]) -> dict[str, KnowledgeDocumentItem]:
         grouped: dict[str, KnowledgeDocumentItem] = {}

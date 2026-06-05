@@ -4,8 +4,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 
-from schemas.common import ResponseModel
+from schemas.common import BatchOperationResponse, ResponseModel
 from schemas.knowledge import (
+    KnowledgeBatchDeleteRequest,
     KnowledgeDocumentListResponse,
     KnowledgeSearchRequest,
     KnowledgeSearchResponse,
@@ -66,6 +67,15 @@ async def list_knowledge_documents(
     items = await service.list_documents()
     data = KnowledgeDocumentListResponse(total=len(items), items=items)
     return ResponseModel.ok(data)
+
+
+@router.post("/documents/batch-delete", response_model=ResponseModel[BatchOperationResponse])
+async def batch_delete_knowledge_documents(
+    payload: KnowledgeBatchDeleteRequest,
+    service: Annotated[KnowledgeService, Depends(get_knowledge_service)],
+) -> ResponseModel[BatchOperationResponse]:
+    result = await service.batch_delete_documents(payload.document_ids)
+    return ResponseModel.ok(result)
 
 
 @router.delete("/documents/{document_id}", response_model=ResponseModel[dict[str, object]])

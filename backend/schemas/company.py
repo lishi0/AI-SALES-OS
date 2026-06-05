@@ -11,8 +11,10 @@ class CompanyBase(BaseModel):
     size: str = Field(default="", max_length=100, description="公司规模")
     website: str = Field(default="", max_length=255, description="官网")
     address: str = Field(default="", max_length=255, description="地址")
+    research_summary: str = Field(default="", max_length=1000, description="企业调研摘要")
+    research_result: dict[str, object] = Field(default_factory=dict, description="企业调研结果")
 
-    @field_validator("name", "industry", "size", "website", "address", mode="before")
+    @field_validator("name", "industry", "size", "website", "address", "research_summary", mode="before")
     @classmethod
     def normalize_text(cls, value: object) -> object:
         if isinstance(value, str):
@@ -44,8 +46,10 @@ class CompanyUpdate(BaseModel):
     size: str | None = Field(default=None, max_length=100, description="公司规模")
     website: str | None = Field(default=None, max_length=255, description="官网")
     address: str | None = Field(default=None, max_length=255, description="地址")
+    research_summary: str | None = Field(default=None, max_length=1000, description="企业调研摘要")
+    research_result: dict[str, object] | None = Field(default=None, description="企业调研结果")
 
-    @field_validator("name", "industry", "size", "website", "address", mode="before")
+    @field_validator("name", "industry", "size", "website", "address", "research_summary", mode="before")
     @classmethod
     def normalize_optional_text(cls, value: object) -> object:
         if isinstance(value, str):
@@ -73,3 +77,7 @@ class CompanyResponse(CompanyBase):
     id: int
     created_at: datetime
     updated_at: datetime
+
+
+class CompanyBatchDeleteRequest(BaseModel):
+    company_ids: list[int] = Field(min_length=1, description="待删除公司ID列表")

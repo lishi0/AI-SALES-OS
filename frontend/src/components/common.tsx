@@ -16,7 +16,7 @@ export function PageHeader({
   return (
     <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
       <div>
-        <div className="text-xs uppercase tracking-[0.28em] text-sky-600">Sales Workspace</div>
+        <div className="text-xs uppercase tracking-[0.28em] text-sky-600">销售工作台</div>
         <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">{title}</h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">{description}</p>
       </div>
@@ -38,7 +38,7 @@ export function EmptyState({
     <Card className="border-dashed">
       <CardContent className="flex flex-col items-center justify-center gap-3 py-16 text-center">
         <div className="rounded-full bg-sky-50 px-4 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-sky-700">
-          Empty
+          暂无内容
         </div>
         <h3 className="text-xl font-semibold text-slate-900">{title}</h3>
         <p className="max-w-md text-sm leading-6 text-slate-500">{description}</p>

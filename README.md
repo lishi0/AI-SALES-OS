@@ -198,6 +198,172 @@ Linux / macOS：
 cp .env.example .env
 ```
 
+如果你希望直接复制完整配置，可以使用下面两套模板。
+
+#### 单管理员 `.env` 模板
+
+```env
+APP_NAME=AI-SALES-OS
+APP_ENV=local
+APP_HOST=0.0.0.0
+APP_PORT=8000
+LOG_LEVEL=info
+
+API_PREFIX=/api
+API_V1_PREFIX=/api/v1
+AUTH_SESSION_TTL_HOURS=168
+ADMIN_USERNAME=ea
+ADMIN_PASSWORD=00000000
+ADMIN_EMAIL=ea@local.admin
+ADMIN_FULL_NAME=EA 管理员
+ADMIN_ACCOUNTS=[]
+
+POSTGRES_DB=ai_sales_os
+POSTGRES_USER=ai_sales_os
+POSTGRES_PASSWORD=ai_sales_os_password
+
+DATABASE_URL=postgresql+asyncpg://ai_sales_os:ai_sales_os_password@postgres:5432/ai_sales_os
+SQLALCHEMY_ECHO=false
+
+REDIS_URL=redis://redis:6379/0
+CELERY_BROKER_URL=redis://redis:6379/1
+CELERY_RESULT_BACKEND=redis://redis:6379/2
+CELERY_TASK_SOFT_TIME_LIMIT=240
+CELERY_TASK_TIME_LIMIT=300
+CELERY_TASK_MAX_RETRIES=3
+CELERY_TASK_RETRY_DELAY_SECONDS=60
+
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USERNAME=
+SMTP_PASSWORD=
+SMTP_USE_TLS=true
+SMTP_FROM_EMAIL=
+
+AI_SEARCH_PROVIDER=mock
+AI_SEARCH_API_BASE_URL=
+AI_SEARCH_API_KEY=
+
+LLM_PROVIDER=openai
+EMBEDDING_PROVIDER=
+LLM_TIMEOUT_SECONDS=60
+LLM_MAX_RETRIES=3
+LLM_RETRY_DELAY_SECONDS=1.0
+
+OPENAI_API_KEY=
+OPENAI_BASE_URL=
+OPENAI_CHAT_MODEL=gpt-4o-mini
+OPENAI_EMBEDDING_MODEL=text-embedding-3-small
+
+ANTHROPIC_API_KEY=
+ANTHROPIC_BASE_URL=https://api.anthropic.com
+ANTHROPIC_CHAT_MODEL=claude-3-5-sonnet-latest
+
+GEMINI_API_KEY=
+GEMINI_BASE_URL=https://generativelanguage.googleapis.com/v1beta
+GEMINI_CHAT_MODEL=gemini-1.5-flash
+GEMINI_EMBEDDING_MODEL=gemini-embedding-001
+
+KNOWLEDGE_BASE_DIR=backend/data/knowledge
+RAG_INDEX_NAME=default
+RAG_CHUNK_SIZE=800
+RAG_CHUNK_OVERLAP=120
+RAG_KEYWORD_WEIGHT=0.35
+RAG_SEMANTIC_WEIGHT=0.65
+RAG_TOP_K=5
+EVENT_BUS_MAX_RETRIES=3
+EVENT_BUS_RETRY_DELAY_SECONDS=1.0
+LEAD_WORKFLOW_ENABLED=true
+LEAD_WORKFLOW_SCORE_THRESHOLD=70
+LEAD_WORKFLOW_AUTO_NEED_ANALYSIS=true
+LEAD_WORKFLOW_AUTO_SEND_EMAIL=true
+LEAD_WORKFLOW_EMAIL_SCENE=
+
+NEXT_PUBLIC_API_BASE_URL=
+```
+
+#### 多管理员 `.env` 模板
+
+```env
+APP_NAME=AI-SALES-OS
+APP_ENV=local
+APP_HOST=0.0.0.0
+APP_PORT=8000
+LOG_LEVEL=info
+
+API_PREFIX=/api
+API_V1_PREFIX=/api/v1
+AUTH_SESSION_TTL_HOURS=168
+ADMIN_USERNAME=
+ADMIN_PASSWORD=
+ADMIN_EMAIL=
+ADMIN_FULL_NAME=系统管理员
+ADMIN_ACCOUNTS=[{"username":"ea","password":"00000000","email":"ea@local.admin","full_name":"EA 管理员"},{"username":"boss","password":"Boss123456!","email":"boss@local.admin","full_name":"Boss 管理员"}]
+
+POSTGRES_DB=ai_sales_os
+POSTGRES_USER=ai_sales_os
+POSTGRES_PASSWORD=ai_sales_os_password
+
+DATABASE_URL=postgresql+asyncpg://ai_sales_os:ai_sales_os_password@postgres:5432/ai_sales_os
+SQLALCHEMY_ECHO=false
+
+REDIS_URL=redis://redis:6379/0
+CELERY_BROKER_URL=redis://redis:6379/1
+CELERY_RESULT_BACKEND=redis://redis:6379/2
+CELERY_TASK_SOFT_TIME_LIMIT=240
+CELERY_TASK_TIME_LIMIT=300
+CELERY_TASK_MAX_RETRIES=3
+CELERY_TASK_RETRY_DELAY_SECONDS=60
+
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USERNAME=
+SMTP_PASSWORD=
+SMTP_USE_TLS=true
+SMTP_FROM_EMAIL=
+
+AI_SEARCH_PROVIDER=mock
+AI_SEARCH_API_BASE_URL=
+AI_SEARCH_API_KEY=
+
+LLM_PROVIDER=openai
+EMBEDDING_PROVIDER=
+LLM_TIMEOUT_SECONDS=60
+LLM_MAX_RETRIES=3
+LLM_RETRY_DELAY_SECONDS=1.0
+
+OPENAI_API_KEY=
+OPENAI_BASE_URL=
+OPENAI_CHAT_MODEL=gpt-4o-mini
+OPENAI_EMBEDDING_MODEL=text-embedding-3-small
+
+ANTHROPIC_API_KEY=
+ANTHROPIC_BASE_URL=https://api.anthropic.com
+ANTHROPIC_CHAT_MODEL=claude-3-5-sonnet-latest
+
+GEMINI_API_KEY=
+GEMINI_BASE_URL=https://generativelanguage.googleapis.com/v1beta
+GEMINI_CHAT_MODEL=gemini-1.5-flash
+GEMINI_EMBEDDING_MODEL=gemini-embedding-001
+
+KNOWLEDGE_BASE_DIR=backend/data/knowledge
+RAG_INDEX_NAME=default
+RAG_CHUNK_SIZE=800
+RAG_CHUNK_OVERLAP=120
+RAG_KEYWORD_WEIGHT=0.35
+RAG_SEMANTIC_WEIGHT=0.65
+RAG_TOP_K=5
+EVENT_BUS_MAX_RETRIES=3
+EVENT_BUS_RETRY_DELAY_SECONDS=1.0
+LEAD_WORKFLOW_ENABLED=true
+LEAD_WORKFLOW_SCORE_THRESHOLD=70
+LEAD_WORKFLOW_AUTO_NEED_ANALYSIS=true
+LEAD_WORKFLOW_AUTO_SEND_EMAIL=true
+LEAD_WORKFLOW_EMAIL_SCENE=
+
+NEXT_PUBLIC_API_BASE_URL=
+```
+
 ### 3. 启动服务
 
 ```bash
@@ -265,6 +431,47 @@ docker compose ps
 - `LOG_LEVEL`
 - `API_PREFIX`
 - `API_V1_PREFIX`
+- `AUTH_SESSION_TTL_HOURS`
+
+### 管理员账号配置
+
+- `ADMIN_USERNAME`
+- `ADMIN_PASSWORD`
+- `ADMIN_EMAIL`
+- `ADMIN_FULL_NAME`
+- `ADMIN_ACCOUNTS`
+
+说明：
+
+- 如果只需要一个固定管理员，修改 `ADMIN_USERNAME / ADMIN_PASSWORD / ADMIN_EMAIL / ADMIN_FULL_NAME` 即可。
+- 如果需要多个固定管理员，只需要在 `.env` 中设置 `ADMIN_ACCOUNTS`，系统启动时会自动同步这些管理员账号。
+- 普通账户不受影响，仍然由管理员在系统内创建和管理。
+
+单管理员示例：
+
+```env
+ADMIN_USERNAME=ea
+ADMIN_PASSWORD=00000000
+ADMIN_EMAIL=ea@local.admin
+ADMIN_FULL_NAME=EA 管理员
+ADMIN_ACCOUNTS=[]
+```
+
+多管理员示例：
+
+```env
+ADMIN_USERNAME=
+ADMIN_PASSWORD=
+ADMIN_EMAIL=
+ADMIN_FULL_NAME=系统管理员
+ADMIN_ACCOUNTS=[{"username":"ea","password":"00000000","email":"ea@local.admin","full_name":"EA 管理员"},{"username":"boss","password":"Boss123456!","email":"boss@local.admin","full_name":"Boss 管理员"}]
+```
+
+补充说明：
+
+- `ADMIN_ACCOUNTS` 使用 JSON 数组格式。
+- 每一项至少包含 `username`、`password`、`email`，`full_name` 可选。
+- 修改 `.env` 后，执行 `docker compose restart backend` 即可生效。
 
 ### 数据库配置
 

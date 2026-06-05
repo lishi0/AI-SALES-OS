@@ -1,12 +1,34 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { EmptyState, PageHeader, PaginationControls } from "@/components/common";
-import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, Dialog, Input, Label, Select, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableInner, TableRow, Textarea } from "@/components/ui";
-import { api, type Company, type Contact, type CustomerSearchResponse, type Lead } from "@/lib/api";
-import { extractErrorMessage, formatDate, paginate, toNumberOrNull } from "@/lib/utils";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Checkbox,
+  Dialog,
+  Input,
+  Label,
+  Select,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableInner,
+  TableRow
+} from "@/components/ui";
+import { api, type BatchOperationResponse, type Company, type Contact, type CustomerSearchResponse, type Lead, type User } from "@/lib/api";
+import { getLeadStatusLabel, leadStatusOptions } from "@/lib/labels";
+import { extractErrorMessage, formatDate, normalizeText, paginate, toNumberOrNull } from "@/lib/utils";
 
 type LeadFormState = {
   name: string;
@@ -14,6 +36,7 @@ type LeadFormState = {
   phone: string;
   source: string;
   status: string;
+  owner_name: string;
   company_id: string;
   contact_id: string;
 };
@@ -24,6 +47,7 @@ const defaultForm: LeadFormState = {
   phone: "",
   source: "",
   status: "new",
+  owner_name: "",
   company_id: "",
   contact_id: ""
 };
@@ -41,13 +65,25 @@ function renderAnalysisSummary(lead: Lead) {
   return lead.need_analysis_summary || lead.need_analysis_result?.summary || "尚未生成需求分析";
 }
 
+function buildBatchSummary(action: string, result: BatchOperationResponse) {
+  const failedItems = result.items.filter((item) => !item.success).slice(0, 2);
+  const suffix =
+    failedItems.length > 0
+      ? ` 失败示例：${failedItems.map((item) => `${item.item_id}（${item.message || "执行失败"}）`).join("；")}`
+      : "";
+  return `${action}完成：成功 ${result.success_count} 条，失败 ${result.failure_count} 条。${suffix}`.trim();
+}
+
 export default function LeadsPage() {
+  const searchParams = useSearchParams();
   const [leads, setLeads] = useState<Lead[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -63,14 +99,31 @@ export default function LeadsPage() {
   const [editingLead, setEditingLead] = useState<Lead | null>(null);
   const [form, setForm] = useState<LeadFormState>(defaultForm);
 
+  const [selectedLeadIds, setSelectedLeadIds] = useState<number[]>([]);
+  const [batchDeleting, setBatchDeleting] = useState(false);
+  const [batchStatusSaving, setBatchStatusSaving] = useState(false);
+  const [batchAssigning, setBatchAssigning] = useState(false);
+  const [batchStatus, setBatchStatus] = useState("qualified");
+  const [batchOwnerId, setBatchOwnerId] = useState("");
+
+  const highlightedLeadId = Number(searchParams.get("highlightLead") ?? 0);
+  const importedFromAISearch = searchParams.get("source") === "ai-search-import";
+
   async function loadData() {
     setLoading(true);
     setError(null);
     try {
-      const [leadRes, companyRes, contactRes] = await Promise.all([api.getLeads(), api.getCompanies(), api.getContacts()]);
+      const [leadRes, companyRes, contactRes, userRes] = await Promise.all([
+        api.getLeads(),
+        api.getCompanies(),
+        api.getContacts(),
+        api.getUsers()
+      ]);
       setLeads(leadRes.data);
       setCompanies(companyRes.data);
       setContacts(contactRes.data);
+      setUsers(userRes.data);
+      setBatchOwnerId((prev) => prev || userRes.data[0]?.id || "");
     } catch (loadError) {
       setError(extractErrorMessage(loadError));
     } finally {
@@ -81,6 +134,10 @@ export default function LeadsPage() {
   useEffect(() => {
     void loadData();
   }, []);
+
+  useEffect(() => {
+    setSelectedLeadIds((prev) => prev.filter((id) => leads.some((lead) => lead.id === id)));
+  }, [leads]);
 
   const companyMap = useMemo(() => new Map(companies.map((item) => [item.id, item])), [companies]);
   const contactMap = useMemo(() => new Map(contacts.map((item) => [item.id, item])), [contacts]);
@@ -94,11 +151,11 @@ export default function LeadsPage() {
   }, [leads]);
 
   const filteredLeads = useMemo(() => {
-    return leads.filter((lead) => {
-      const keyword = search.trim().toLowerCase();
+    const keyword = search.trim().toLowerCase();
+    const matched = leads.filter((lead) => {
       const matchesSearch =
         !keyword ||
-        [lead.name, lead.email, lead.phone, lead.source, lead.status]
+        [lead.name, lead.email, lead.phone, lead.source, lead.status, lead.owner_name]
           .join(" ")
           .toLowerCase()
           .includes(keyword);
@@ -112,13 +169,25 @@ export default function LeadsPage() {
 
       return matchesSearch && matchesStatus && matchesScore;
     });
-  }, [leads, search, statusFilter, scoreFilter]);
+    if (!highlightedLeadId) {
+      return matched;
+    }
+    return [...matched].sort((a, b) => {
+      if (a.id === highlightedLeadId) return -1;
+      if (b.id === highlightedLeadId) return 1;
+      return b.id - a.id;
+    });
+  }, [highlightedLeadId, leads, scoreFilter, search, statusFilter]);
 
   const pagination = useMemo(() => paginate(filteredLeads, page, pageSize), [filteredLeads, page]);
+  const currentPageLeadIds = useMemo(() => pagination.pageItems.map((lead) => lead.id), [pagination.pageItems]);
+  const allCurrentPageChecked =
+    currentPageLeadIds.length > 0 && currentPageLeadIds.every((leadId) => selectedLeadIds.includes(leadId));
 
   async function handleSubmit() {
     setSaving(true);
     setError(null);
+    setSuccess(null);
     try {
       const payload = {
         name: form.name,
@@ -126,14 +195,17 @@ export default function LeadsPage() {
         phone: form.phone,
         source: form.source,
         status: form.status,
+        owner_name: form.owner_name,
         company_id: toNumberOrNull(form.company_id),
         contact_id: toNumberOrNull(form.contact_id)
       };
 
       if (editingLead) {
         await api.updateLead(editingLead.id, payload);
+        setSuccess(`已更新线索「${form.name}」。`);
       } else {
         await api.createLead(payload);
+        setSuccess(`已创建线索「${form.name}」。`);
       }
 
       setFormOpen(false);
@@ -150,8 +222,11 @@ export default function LeadsPage() {
   async function handleDelete() {
     if (!deleteTarget) return;
     setSaving(true);
+    setError(null);
+    setSuccess(null);
     try {
       await api.deleteLead(deleteTarget.id);
+      setSuccess(`已删除线索「${deleteTarget.name}」。`);
       setDeleteTarget(null);
       await loadData();
     } catch (deleteError) {
@@ -175,10 +250,81 @@ export default function LeadsPage() {
       phone: lead.phone,
       source: lead.source,
       status: lead.status || "new",
+      owner_name: lead.owner_name || "",
       company_id: lead.company_id ? String(lead.company_id) : "",
       contact_id: lead.contact_id ? String(lead.contact_id) : ""
     });
     setFormOpen(true);
+  }
+
+  function toggleLeadSelection(leadId: number, checked: boolean) {
+    setSelectedLeadIds((prev) => {
+      if (checked) {
+        return prev.includes(leadId) ? prev : [...prev, leadId];
+      }
+      return prev.filter((id) => id !== leadId);
+    });
+  }
+
+  function toggleCurrentPageSelection(checked: boolean) {
+    setSelectedLeadIds((prev) => {
+      if (checked) {
+        return Array.from(new Set([...prev, ...currentPageLeadIds]));
+      }
+      return prev.filter((id) => !currentPageLeadIds.includes(id));
+    });
+  }
+
+  async function handleBatchDelete() {
+    if (selectedLeadIds.length === 0) return;
+    setBatchDeleting(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const response = await api.batchDeleteLeads({ lead_ids: selectedLeadIds });
+      setSuccess(buildBatchSummary("批量删除", response.data));
+      setSelectedLeadIds([]);
+      await loadData();
+    } catch (batchError) {
+      setError(extractErrorMessage(batchError));
+    } finally {
+      setBatchDeleting(false);
+    }
+  }
+
+  async function handleBatchUpdateStatus() {
+    if (selectedLeadIds.length === 0 || !normalizeText(batchStatus)) return;
+    setBatchStatusSaving(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const response = await api.batchUpdateLeadStatus({ lead_ids: selectedLeadIds, status: batchStatus });
+      setSuccess(buildBatchSummary(`批量改为${getLeadStatusLabel(batchStatus)}`, response.data));
+      setSelectedLeadIds([]);
+      await loadData();
+    } catch (batchError) {
+      setError(extractErrorMessage(batchError));
+    } finally {
+      setBatchStatusSaving(false);
+    }
+  }
+
+  async function handleBatchAssignOwner() {
+    if (selectedLeadIds.length === 0 || !normalizeText(batchOwnerId)) return;
+    setBatchAssigning(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const response = await api.batchAssignLeadOwner({ lead_ids: selectedLeadIds, owner_id: batchOwnerId });
+      const ownerName = users.find((user) => user.id === batchOwnerId)?.full_name || users.find((user) => user.id === batchOwnerId)?.username || "目标负责人";
+      setSuccess(buildBatchSummary(`批量分配给${ownerName}`, response.data));
+      setSelectedLeadIds([]);
+      await loadData();
+    } catch (batchError) {
+      setError(extractErrorMessage(batchError));
+    } finally {
+      setBatchAssigning(false);
+    }
   }
 
   async function handleAiSearch() {
@@ -202,10 +348,21 @@ export default function LeadsPage() {
       <PageHeader
         title="线索管理"
         description="集中查看线索列表，支持分页、搜索、筛选、创建、编辑、删除，并展示评分与需求分析结果。"
-        action={<Button onClick={openCreateDialog}>新建线索</Button>}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Link href="/lead-assignment">
+              <Button variant="outline">进入线索分配</Button>
+            </Link>
+            <Button onClick={openCreateDialog}>新建线索</Button>
+          </div>
+        }
       />
 
       {error ? <Alert tone="danger">{error}</Alert> : null}
+      {success ? <Alert tone="success">{success}</Alert> : null}
+      {importedFromAISearch && highlightedLeadId ? (
+        <Alert tone="success">已定位并高亮 AI 搜索中心刚导入的线索记录。</Alert>
+      ) : null}
 
       <Card className="overflow-hidden border-sky-100 bg-gradient-to-br from-white via-sky-50 to-cyan-50">
         <CardHeader>
@@ -289,7 +446,7 @@ export default function LeadsPage() {
             <option value="all">全部状态</option>
             {statusOptions.map((status) => (
               <option key={status} value={status}>
-                {status || "未设置"}
+                {getLeadStatusLabel(status)}
               </option>
             ))}
           </Select>
@@ -308,6 +465,52 @@ export default function LeadsPage() {
         </CardContent>
       </Card>
 
+      {!loading && filteredLeads.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">批量操作</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <span className="font-medium text-slate-900">已选 {selectedLeadIds.length} 条线索</span>
+              <Button size="sm" variant="outline" onClick={() => toggleCurrentPageSelection(!allCurrentPageChecked)}>
+                {allCurrentPageChecked ? "取消本页全选" : "本页全选"}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setSelectedLeadIds([])} disabled={selectedLeadIds.length === 0}>
+                清空选择
+              </Button>
+            </div>
+
+            <div className="grid gap-3 xl:grid-cols-[0.9fr_auto_0.9fr_auto_auto]">
+              <Select value={batchStatus} onChange={(event) => setBatchStatus(event.target.value)}>
+                {leadStatusOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    批量改为 {option.label}
+                  </option>
+                ))}
+              </Select>
+              <Button onClick={() => void handleBatchUpdateStatus()} disabled={selectedLeadIds.length === 0 || batchStatusSaving || batchDeleting || batchAssigning}>
+                {batchStatusSaving ? "状态更新中..." : "批量改状态"}
+              </Button>
+              <Select value={batchOwnerId} onChange={(event) => setBatchOwnerId(event.target.value)} disabled={users.length === 0}>
+                <option value="">{users.length === 0 ? "暂无可分配负责人" : "选择负责人"}</option>
+                {users.map((user) => (
+                  <option key={user.id} value={user.id}>
+                    {user.full_name || user.username}
+                  </option>
+                ))}
+              </Select>
+              <Button onClick={() => void handleBatchAssignOwner()} disabled={selectedLeadIds.length === 0 || !normalizeText(batchOwnerId) || batchAssigning || batchDeleting || batchStatusSaving}>
+                {batchAssigning ? "分配中..." : "批量分配负责人"}
+              </Button>
+              <Button variant="destructive" onClick={() => void handleBatchDelete()} disabled={selectedLeadIds.length === 0 || batchDeleting || batchAssigning || batchStatusSaving}>
+                {batchDeleting ? "删除中..." : "批量删除"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
       {loading ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, index) => (
@@ -321,7 +524,11 @@ export default function LeadsPage() {
           ))}
         </div>
       ) : pagination.pageItems.length === 0 ? (
-        <EmptyState title="没有匹配的线索" description="调整搜索词或筛选条件，或者直接新建一条线索。" action={<Button onClick={openCreateDialog}>新建线索</Button>} />
+        <EmptyState
+          title="没有匹配的线索"
+          description="调整搜索词或筛选条件，或者直接新建一条线索。"
+          action={<Button onClick={openCreateDialog}>新建线索</Button>}
+        />
       ) : (
         <>
           <div className="hidden xl:block">
@@ -329,6 +536,13 @@ export default function LeadsPage() {
               <TableInner>
                 <TableHead>
                   <tr>
+                    <TableHeaderCell className="w-12">
+                      <Checkbox
+                        checked={allCurrentPageChecked}
+                        onChange={(event) => toggleCurrentPageSelection(event.target.checked)}
+                        aria-label="全选当前页线索"
+                      />
+                    </TableHeaderCell>
                     <TableHeaderCell>线索</TableHeaderCell>
                     <TableHeaderCell>来源 / 状态</TableHeaderCell>
                     <TableHeaderCell>关联信息</TableHeaderCell>
@@ -341,17 +555,25 @@ export default function LeadsPage() {
                   {pagination.pageItems.map((lead) => (
                     <TableRow
                       key={lead.id}
-                      className={`cursor-pointer ${aiMatchedIds.has(lead.id) ? "bg-sky-50/70" : ""}`}
+                      className={`cursor-pointer ${highlightedLeadId === lead.id ? "bg-amber-50 ring-1 ring-amber-200" : aiMatchedIds.has(lead.id) ? "bg-sky-50/70" : ""}`}
                       onClick={() => setPreviewLead(lead)}
                     >
+                      <TableCell onClick={(event) => event.stopPropagation()}>
+                        <Checkbox
+                          checked={selectedLeadIds.includes(lead.id)}
+                          onChange={(event) => toggleLeadSelection(lead.id, event.target.checked)}
+                          aria-label={`选择线索 ${lead.name}`}
+                        />
+                      </TableCell>
                       <TableCell>
                         <div className="font-medium text-slate-900">{lead.name}</div>
                         <div className="mt-1 text-xs text-slate-500">{lead.email || lead.phone || "暂无联系方式"}</div>
                       </TableCell>
                       <TableCell>
                         <div>{lead.source || "未设置来源"}</div>
-                        <div className="mt-1">
-                          <Badge tone="info">{lead.status || "未设置状态"}</Badge>
+                        <div className="mt-1 flex flex-wrap gap-2">
+                          <Badge tone="info">{getLeadStatusLabel(lead.status)}</Badge>
+                          {lead.owner_name ? <Badge>{lead.owner_name}</Badge> : null}
                         </div>
                       </TableCell>
                       <TableCell>
@@ -369,6 +591,9 @@ export default function LeadsPage() {
                           <Button variant="outline" onClick={() => openEditDialog(lead)}>
                             编辑
                           </Button>
+                          <Link href="/lead-assignment">
+                            <Button variant="ghost">分配</Button>
+                          </Link>
                           <Link href={`/leads/${lead.id}`}>
                             <Button variant="secondary">详情</Button>
                           </Link>
@@ -388,26 +613,39 @@ export default function LeadsPage() {
             {pagination.pageItems.map((lead) => (
               <Card
                 key={lead.id}
-                className={`cursor-pointer ${aiMatchedIds.has(lead.id) ? "ring-2 ring-sky-200" : ""}`}
+                className={`cursor-pointer ${highlightedLeadId === lead.id ? "ring-2 ring-amber-300 bg-amber-50/50" : aiMatchedIds.has(lead.id) ? "ring-2 ring-sky-200" : ""}`}
                 onClick={() => setPreviewLead(lead)}
               >
                 <CardContent className="space-y-4 py-6">
                   <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="text-lg font-semibold text-slate-900">{lead.name}</div>
-                      <div className="mt-1 text-sm text-slate-500">{lead.email || lead.phone || "暂无联系方式"}</div>
+                    <div className="flex items-start gap-3">
+                      <div onClick={(event) => event.stopPropagation()}>
+                        <Checkbox
+                          checked={selectedLeadIds.includes(lead.id)}
+                          onChange={(event) => toggleLeadSelection(lead.id, event.target.checked)}
+                          aria-label={`选择线索 ${lead.name}`}
+                        />
+                      </div>
+                      <div>
+                        <div className="text-lg font-semibold text-slate-900">{lead.name}</div>
+                        <div className="mt-1 text-sm text-slate-500">{lead.email || lead.phone || "暂无联系方式"}</div>
+                      </div>
                     </div>
                     <Badge tone={getScoreTone(lead.score)}>{lead.score} 分</Badge>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Badge tone="info">{lead.status || "未设置状态"}</Badge>
+                    <Badge tone="info">{getLeadStatusLabel(lead.status)}</Badge>
                     <Badge>{lead.source || "未设置来源"}</Badge>
+                    {lead.owner_name ? <Badge tone="warning">负责人 {lead.owner_name}</Badge> : null}
                   </div>
                   <div className="text-sm leading-6 text-slate-600">{renderAnalysisSummary(lead)}</div>
                   <div className="flex flex-wrap gap-2" onClick={(event) => event.stopPropagation()}>
                     <Button variant="outline" onClick={() => openEditDialog(lead)}>
                       编辑
                     </Button>
+                    <Link href="/lead-assignment">
+                      <Button variant="ghost">分配</Button>
+                    </Link>
                     <Link href={`/leads/${lead.id}`}>
                       <Button variant="secondary">详情</Button>
                     </Link>
@@ -453,11 +691,16 @@ export default function LeadsPage() {
           <div className="space-y-2">
             <Label>状态</Label>
             <Select value={form.status} onChange={(event) => setForm((prev) => ({ ...prev, status: event.target.value }))}>
-              <option value="new">new</option>
-              <option value="qualified">qualified</option>
-              <option value="nurturing">nurturing</option>
-              <option value="closed">closed</option>
+              {leadStatusOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
             </Select>
+          </div>
+          <div className="space-y-2">
+            <Label>负责人</Label>
+            <Input value={form.owner_name} onChange={(event) => setForm((prev) => ({ ...prev, owner_name: event.target.value }))} placeholder="请输入负责人" />
           </div>
           <div className="space-y-2">
             <Label>关联公司</Label>
@@ -509,7 +752,8 @@ export default function LeadsPage() {
                 <div>邮箱：{previewLead.email || "-"}</div>
                 <div>手机号：{previewLead.phone || "-"}</div>
                 <div>来源：{previewLead.source || "-"}</div>
-                <div>状态：{previewLead.status || "-"}</div>
+                <div>状态：{getLeadStatusLabel(previewLead.status)}</div>
+                <div>负责人：{previewLead.owner_name || "-"}</div>
                 <div>评分：{previewLead.score}</div>
                 <div>创建时间：{formatDate(previewLead.created_at)}</div>
                 <div>公司：{previewLead.company_id ? companyMap.get(previewLead.company_id)?.name ?? `#${previewLead.company_id}` : "-"}</div>
@@ -536,7 +780,7 @@ export default function LeadsPage() {
                 </div>
               </CardContent>
             </Card>
-            <div className="lg:col-span-2 flex justify-end">
+            <div className="flex justify-end lg:col-span-2">
               <Link href={`/leads/${previewLead.id}`}>
                 <Button>进入详情页</Button>
               </Link>

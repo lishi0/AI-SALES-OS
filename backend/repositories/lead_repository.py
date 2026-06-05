@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
 from sqlalchemy import select
@@ -14,8 +15,11 @@ class LeadRepository(BaseRepository[Lead]):
         result = await self._session.execute(select(Lead).where(Lead.id == lead_id))
         return result.scalar_one_or_none()
 
-    async def get_all(self) -> list[Lead]:
-        result = await self._session.execute(select(Lead).order_by(Lead.id.desc()))
+    async def get_all(self, *, owner_id: uuid.UUID | None = None) -> list[Lead]:
+        statement = select(Lead).order_by(Lead.id.desc())
+        if owner_id is not None:
+            statement = statement.where(Lead.owner_id == owner_id)
+        result = await self._session.execute(statement)
         return list(result.scalars().all())
 
     async def create(self, payload: LeadCreate) -> Lead:
@@ -26,6 +30,9 @@ class LeadRepository(BaseRepository[Lead]):
         update_data = payload.model_dump(exclude_unset=True)
         for field, value in update_data.items():
             setattr(lead, field, value)
+        return await self.save(lead)
+
+    async def save_lead(self, lead: Lead) -> Lead:
         return await self.save(lead)
 
     async def update_automation_fields(

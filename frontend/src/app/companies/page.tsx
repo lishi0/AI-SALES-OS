@@ -1,10 +1,11 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { EmptyState, PageHeader } from "@/components/common";
-import { Alert, Badge, Button, Card, CardContent, Dialog, Input, Label, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableInner, TableRow } from "@/components/ui";
-import { api, type Company } from "@/lib/api";
+import { Alert, Badge, Button, Card, CardContent, Checkbox, Dialog, Input, Label, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableInner, TableRow } from "@/components/ui";
+import { api, type BatchOperationResponse, type Company } from "@/lib/api";
 import { extractErrorMessage, formatDate } from "@/lib/utils";
 
 type CompanyFormState = {
@@ -23,15 +24,30 @@ const defaultForm: CompanyFormState = {
   address: ""
 };
 
+function buildBatchSummary(action: string, result: BatchOperationResponse) {
+  const failedItems = result.items.filter((item) => !item.success).slice(0, 2);
+  const suffix =
+    failedItems.length > 0
+      ? ` 失败示例：${failedItems.map((item) => `${item.item_id}（${item.message || "执行失败"}）`).join("；")}`
+      : "";
+  return `${action}完成：成功 ${result.success_count} 条，失败 ${result.failure_count} 条。${suffix}`.trim();
+}
+
 export default function CompaniesPage() {
+  const searchParams = useSearchParams();
   const [companies, setCompanies] = useState<Company[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Company | null>(null);
   const [form, setForm] = useState<CompanyFormState>(defaultForm);
+  const [selectedCompanyIds, setSelectedCompanyIds] = useState<number[]>([]);
+  const [batchDeleting, setBatchDeleting] = useState(false);
+  const highlightedCompanyId = Number(searchParams.get("highlightCompany") ?? 0);
+  const importedFromAISearch = searchParams.get("source") === "ai-search-import";
 
   async function loadCompanies() {
     setLoading(true);
@@ -50,19 +66,29 @@ export default function CompaniesPage() {
     void loadCompanies();
   }, []);
 
+  useEffect(() => {
+    setSelectedCompanyIds((prev) => prev.filter((id) => companies.some((company) => company.id === id)));
+  }, [companies]);
+
   const filtered = useMemo(() => {
     const keyword = search.trim().toLowerCase();
     if (!keyword) return companies;
     return companies.filter((item) => [item.name, item.industry, item.size, item.website, item.address].join(" ").toLowerCase().includes(keyword));
   }, [companies, search]);
 
+  const allFilteredChecked = filtered.length > 0 && filtered.every((company) => selectedCompanyIds.includes(company.id));
+
   async function handleSubmit() {
     setSaving(true);
+    setError(null);
+    setSuccess(null);
     try {
       if (editing) {
         await api.updateCompany(editing.id, form);
+        setSuccess(`已更新公司「${form.name}」。`);
       } else {
         await api.createCompany(form);
+        setSuccess(`已创建公司「${form.name}」。`);
       }
       setFormOpen(false);
       setEditing(null);
@@ -77,13 +103,42 @@ export default function CompaniesPage() {
 
   async function handleDelete(id: number) {
     setSaving(true);
+    setError(null);
+    setSuccess(null);
     try {
       await api.deleteCompany(id);
+      setSuccess("公司已删除。");
       await loadCompanies();
     } catch (deleteError) {
       setError(extractErrorMessage(deleteError));
     } finally {
       setSaving(false);
+    }
+  }
+
+  function toggleCompanySelection(companyId: number, checked: boolean) {
+    setSelectedCompanyIds((prev) => {
+      if (checked) {
+        return prev.includes(companyId) ? prev : [...prev, companyId];
+      }
+      return prev.filter((id) => id !== companyId);
+    });
+  }
+
+  async function handleBatchDelete() {
+    if (selectedCompanyIds.length === 0) return;
+    setBatchDeleting(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const response = await api.batchDeleteCompanies({ company_ids: selectedCompanyIds });
+      setSuccess(buildBatchSummary("批量删除公司", response.data));
+      setSelectedCompanyIds([]);
+      await loadCompanies();
+    } catch (batchError) {
+      setError(extractErrorMessage(batchError));
+    } finally {
+      setBatchDeleting(false);
     }
   }
 
@@ -106,12 +161,37 @@ export default function CompaniesPage() {
       />
 
       {error ? <Alert tone="danger">{error}</Alert> : null}
+      {success ? <Alert tone="success">{success}</Alert> : null}
+      {importedFromAISearch && highlightedCompanyId ? (
+        <Alert tone="success">已定位并高亮 AI 搜索中心刚导入的公司记录。</Alert>
+      ) : null}
 
       <Card>
         <CardContent className="py-6">
           <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索公司名称、行业、规模或官网" />
         </CardContent>
       </Card>
+
+      {!loading && filtered.length > 0 ? (
+        <Card>
+          <CardContent className="flex flex-wrap items-center gap-3 py-5 text-sm">
+            <span className="font-medium text-slate-900">已选 {selectedCompanyIds.length} 家公司</span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setSelectedCompanyIds(allFilteredChecked ? [] : filtered.map((company) => company.id))}
+            >
+              {allFilteredChecked ? "取消全选" : "全选筛选结果"}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setSelectedCompanyIds([])} disabled={selectedCompanyIds.length === 0}>
+              清空选择
+            </Button>
+            <Button size="sm" variant="destructive" onClick={() => void handleBatchDelete()} disabled={selectedCompanyIds.length === 0 || batchDeleting}>
+              {batchDeleting ? "删除中..." : "批量删除"}
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {loading ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -131,18 +211,36 @@ export default function CompaniesPage() {
           <TableInner>
             <TableHead>
               <tr>
+                <TableHeaderCell className="w-12">
+                  <Checkbox
+                    checked={allFilteredChecked}
+                    onChange={(event) => setSelectedCompanyIds(event.target.checked ? filtered.map((company) => company.id) : [])}
+                    aria-label="全选公司"
+                  />
+                </TableHeaderCell>
                 <TableHeaderCell>公司名称</TableHeaderCell>
                 <TableHeaderCell>行业 / 规模</TableHeaderCell>
                 <TableHeaderCell>官网 / 地址</TableHeaderCell>
+                <TableHeaderCell>企业调研摘要</TableHeaderCell>
                 <TableHeaderCell>更新时间</TableHeaderCell>
                 <TableHeaderCell className="text-right">操作</TableHeaderCell>
               </tr>
             </TableHead>
             <TableBody>
               {filtered.map((company) => (
-                <TableRow key={company.id}>
+                <TableRow key={company.id} className={highlightedCompanyId === company.id ? "bg-amber-50 ring-1 ring-amber-200" : ""}>
                   <TableCell>
-                    <div className="font-medium text-slate-900">{company.name}</div>
+                    <Checkbox
+                      checked={selectedCompanyIds.includes(company.id)}
+                      onChange={(event) => toggleCompanySelection(company.id, event.target.checked)}
+                      aria-label={`选择公司 ${company.name}`}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <div className="font-medium text-slate-900">
+                      {company.name}
+                      {highlightedCompanyId === company.id ? <Badge className="ml-2" tone="warning">刚导入</Badge> : null}
+                    </div>
                   </TableCell>
                   <TableCell>
                     <div>{company.industry || "未设置行业"}</div>
@@ -151,6 +249,9 @@ export default function CompaniesPage() {
                   <TableCell>
                     <div>{company.website || "-"}</div>
                     <div className="mt-1 text-xs text-slate-500">{company.address || "-"}</div>
+                  </TableCell>
+                  <TableCell>
+                    <div className="max-w-sm text-sm leading-6 text-slate-600">{company.research_summary || "系统会在创建公司后自动生成企业调研摘要。"}</div>
                   </TableCell>
                   <TableCell>{formatDate(company.updated_at)}</TableCell>
                   <TableCell>

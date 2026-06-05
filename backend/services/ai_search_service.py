@@ -3,9 +3,12 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from agents import AgentContext, agent_registry
 from core.config import settings
-from repositories import CompanyRepository, LeadRepository
+from models import Company, User
+from repositories import CompanyRepository, ContactRepository, LeadRepository
 from schemas.ai_search import (
+    AISearchBatchAddToCRMRequest,
     AISearchAddToCRMRequest,
     AISearchAddToCRMResponse,
     AISearchExternalCompany,
@@ -14,10 +17,12 @@ from schemas.ai_search import (
     AISearchRequest,
     AISearchResponse,
 )
+from schemas.common import BatchItemResult, BatchOperationResponse
+from schemas.contact import ContactCreate
 from schemas.company import CompanyCreate
 from schemas.customer_search import CustomerSearchRequest
 from schemas.knowledge import KnowledgeSearchRequest
-from schemas.lead import LeadCreate
+from schemas.lead import LeadCreate, LeadUpdate
 from services.customer_search_service import CustomerSearchService
 from services.knowledge_service import KnowledgeService
 from services.lead_service import LeadService
@@ -41,12 +46,14 @@ class AISearchService:
         customer_search_service: CustomerSearchService,
         knowledge_service: KnowledgeService,
         company_repo: CompanyRepository,
+        contact_repo: ContactRepository,
         lead_repo: LeadRepository,
         lead_service: LeadService,
     ) -> None:
         self._customer_search_service = customer_search_service
         self._knowledge_service = knowledge_service
         self._company_repo = company_repo
+        self._contact_repo = contact_repo
         self._lead_repo = lead_repo
         self._lead_service = lead_service
 
@@ -91,6 +98,8 @@ class AISearchService:
     async def add_external_company_to_crm(
         self,
         payload: AISearchAddToCRMRequest,
+        *,
+        current_user: User,
     ) -> AISearchAddToCRMResponse:
         companies = await self._company_repo.get_all()
         company = self._find_existing_company(companies, payload)
@@ -105,9 +114,26 @@ class AISearchService:
                     address=payload.location,
                 )
             )
+            company = await self._populate_company_research(company)
             created_company = True
 
-        leads = await self._lead_repo.get_all()
+        contacts = await self._contact_repo.get_all()
+        contact_payload = self._build_contact_payload(payload, company_name=company.name)
+        contact = self._find_existing_contact(contacts, company_id=company.id, payload=contact_payload)
+        created_contact = False
+        if contact is None:
+            contact = await self._contact_repo.create(
+                ContactCreate(
+                    name=contact_payload["name"],
+                    email=contact_payload["email"],
+                    phone=contact_payload["phone"],
+                    position=contact_payload["position"],
+                    company_id=company.id,
+                )
+            )
+            created_contact = True
+
+        leads = await self._lead_service.get_all(current_user=current_user)
         lead_name = payload.lead_name.strip() or payload.name
         source = f"AI 搜索中心({payload.source_label or settings.ai_search_provider})"
         lead = self._find_existing_lead(leads, company_id=company.id, lead_name=lead_name, source=source)
@@ -120,38 +146,82 @@ class AISearchService:
                     phone="",
                     source=source,
                     status="new",
+                    owner_id=current_user.id,
+                    owner_name=payload.owner_name or current_user.full_name or current_user.username,
                     score=0,
                     company_id=company.id,
-                    contact_id=None,
-                )
+                    contact_id=contact.id,
+                ),
+                current_user=current_user,
             )
             created_lead = True
-
-        if not lead.need_analysis_summary.strip():
-            summary = self._build_import_summary(payload)
-            lead = await self._lead_repo.update_automation_fields(
-                lead,
-                need_analysis_summary=summary,
-                need_analysis_result={
-                    "source": "ai_search_import",
-                    "summary": payload.summary,
-                    "why_matched": payload.why_matched,
-                    "signals": payload.signals,
-                    "provider": payload.source_label,
-                },
+        else:
+            lead_update = LeadUpdate(
+                contact_id=lead.contact_id or contact.id,
+                owner_id=lead.owner_id or current_user.id,
+                owner_name=lead.owner_name or payload.owner_name or current_user.full_name or current_user.username,
             )
+            if lead_update.model_dump(exclude_unset=True):
+                lead = await self._lead_service.update(lead.id, lead_update, current_user=current_user)
+
+        need_analysis_result = dict(lead.need_analysis_result or {})
+        import_context = dict(need_analysis_result.get("import_context") or {})
+        import_context.update(
+            {
+                "source": "ai_search_import",
+                "summary": payload.summary,
+                "why_matched": payload.why_matched,
+                "signals": payload.signals,
+                "provider": payload.source_label,
+                "owner_name": payload.owner_name,
+                "contact_name": contact.name,
+                "contact_email": contact.email,
+                "contact_phone": contact.phone,
+                "contact_position": contact.position,
+            }
+        )
+        need_analysis_result["import_context"] = import_context
+
+        summary = lead.need_analysis_summary
+        if not summary.strip() or created_contact:
+            summary = self._build_import_summary(payload, owner_name=payload.owner_name, contact_name=contact.name)
+        lead = await self._lead_repo.update_automation_fields(
+            lead,
+            need_analysis_summary=summary,
+            need_analysis_result=need_analysis_result,
+        )
 
         return AISearchAddToCRMResponse(
             company_id=company.id,
             company_name=company.name,
+            contact_id=contact.id,
+            contact_name=contact.name,
             lead_id=lead.id,
             lead_name=lead.name,
             created_company=created_company,
+            created_contact=created_contact,
             created_lead=created_lead,
             source=source,
             detail_path=f"/leads/{lead.id}",
-            message="已加入 CRM" if created_company or created_lead else "该企业已存在于 CRM，已复用现有记录",
+            message="已加入 CRM" if created_company or created_contact or created_lead else "该企业已存在于 CRM，已复用现有记录",
         )
+
+    async def batch_add_external_companies_to_crm(
+        self,
+        payload: AISearchBatchAddToCRMRequest,
+        *,
+        current_user: User,
+    ) -> BatchOperationResponse:
+        items: list[BatchItemResult] = []
+        for item in payload.items:
+            item_id = item.website.strip() or item.name.strip()
+            try:
+                result = await self.add_external_company_to_crm(item, current_user=current_user)
+            except Exception as exc:  # noqa: BLE001
+                items.append(BatchItemResult(item_id=item_id, success=False, message=str(exc)))
+            else:
+                items.append(BatchItemResult(item_id=item_id, success=True, message=result.message))
+        return BatchOperationResponse.from_results(items)
 
     async def _search_knowledge(self, query: str, limit: int) -> list[AISearchKnowledgeHit]:
         try:
@@ -306,14 +376,35 @@ class AISearchService:
         reasons.append("模拟全网企业搜索结果，后续可切换为真实企业搜索 API")
         return reasons
 
-    def _build_import_summary(self, payload: AISearchAddToCRMRequest) -> str:
+    def _build_import_summary(self, payload: AISearchAddToCRMRequest, *, owner_name: str = "", contact_name: str = "") -> str:
         parts = [payload.summary.strip()]
         if payload.why_matched:
             parts.append(f"匹配原因：{'；'.join(payload.why_matched[:3])}")
         if payload.signals:
             parts.append(f"公开信号：{'；'.join(payload.signals[:3])}")
+        if contact_name.strip():
+            parts.append(f"联系人：{contact_name.strip()}")
+        if owner_name.strip():
+            parts.append(f"负责人：{owner_name.strip()}")
         summary = " ".join(part for part in parts if part).strip()
         return summary[:1000] if summary else "来自 AI 搜索中心的外部企业导入记录。"
+
+    async def _populate_company_research(self, company: Company) -> Company:
+        if not company.name.strip():
+            return company
+        try:
+            result = await agent_registry.run(
+                "research_agent",
+                AgentContext(request_params={"company_name": company.name}),
+            )
+        except Exception:  # noqa: BLE001
+            return company
+        if not result.success:
+            return company
+        company.research_summary = str(result.data.get("summary", "")).strip()[:1000]
+        report = result.data.get("report")
+        company.research_result = report if isinstance(report, dict) else {}
+        return await self._company_repo.save(company)
 
     def _extract_keywords(self, query: str) -> list[str]:
         tokens = re.split(r"[\s,，。；;、/]+", query.casefold())
@@ -332,6 +423,30 @@ class AISearchService:
                 return company
             if company.name.strip().casefold() == target_name:
                 return company
+        return None
+
+    def _build_contact_payload(self, payload: AISearchAddToCRMRequest, *, company_name: str) -> dict[str, str]:
+        fallback_name = f"{company_name} 业务负责人".strip()
+        return {
+            "name": payload.contact_name.strip() or fallback_name,
+            "email": payload.contact_email.strip(),
+            "phone": payload.contact_phone.strip(),
+            "position": payload.contact_position.strip() or "业务负责人",
+        }
+
+    def _find_existing_contact(self, contacts: list, *, company_id: int, payload: dict[str, str]):
+        target_name = payload["name"].casefold()
+        target_email = payload["email"].casefold()
+        target_phone = payload["phone"].casefold()
+        for contact in contacts:
+            if contact.company_id != company_id:
+                continue
+            if target_email and contact.email.strip().casefold() == target_email:
+                return contact
+            if target_phone and contact.phone.strip().casefold() == target_phone:
+                return contact
+            if contact.name.strip().casefold() == target_name:
+                return contact
         return None
 
     def _find_existing_lead(self, leads: list, *, company_id: int, lead_name: str, source: str):

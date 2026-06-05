@@ -5,6 +5,7 @@ from .contact_repository import ContactRepository
 from .lead_repository import LeadRepository
 from .opportunity_repository import OpportunityRepository
 from .user_repository import UserRepository
+from .user_session_repository import UserSessionRepository
 
 __all__ = [
     "ActivityRepository",
@@ -14,4 +15,5 @@ __all__ = [
     "LeadRepository",
     "OpportunityRepository",
     "UserRepository",
+    "UserSessionRepository",
 ]

@@ -3,6 +3,7 @@ from __future__ import annotations
 from core.exceptions import BadRequestError, NotFoundError
 from models import Contact
 from repositories import ContactRepository
+from schemas.common import BatchItemResult, BatchOperationResponse
 from schemas.contact import ContactCreate, ContactUpdate
 
 
@@ -38,3 +39,26 @@ class ContactService:
         if contact is None:
             raise NotFoundError("contact not found")
         await self._repo.delete(contact)
+
+    async def batch_delete(self, contact_ids: list[int]) -> BatchOperationResponse:
+        items: list[BatchItemResult] = []
+        for contact_id in contact_ids:
+            try:
+                await self.delete(contact_id)
+            except Exception as exc:  # noqa: BLE001
+                items.append(BatchItemResult(item_id=str(contact_id), success=False, message=str(exc)))
+            else:
+                items.append(BatchItemResult(item_id=str(contact_id), success=True, message="contact deleted"))
+        return BatchOperationResponse.from_results(items)
+
+    async def batch_update_company(self, contact_ids: list[int], *, company_id: int | None) -> BatchOperationResponse:
+        items: list[BatchItemResult] = []
+        payload = ContactUpdate(company_id=company_id)
+        for contact_id in contact_ids:
+            try:
+                await self.update(contact_id, payload)
+            except Exception as exc:  # noqa: BLE001
+                items.append(BatchItemResult(item_id=str(contact_id), success=False, message=str(exc)))
+            else:
+                items.append(BatchItemResult(item_id=str(contact_id), success=True, message="company updated"))
+        return BatchOperationResponse.from_results(items)
