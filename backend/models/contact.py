@@ -16,6 +16,9 @@ class Contact(Base):
     email: Mapped[str] = mapped_column(String(320), default="", nullable=False, comment="邮箱")
     phone: Mapped[str] = mapped_column(String(50), default="", nullable=False, comment="手机号")
     position: Mapped[str] = mapped_column(String(100), default="", nullable=False, comment="职位")
+    decision_role: Mapped[str] = mapped_column(String(100), default="", nullable=False, comment="决策角色")
+    responsibility_area: Mapped[str] = mapped_column(String(100), default="", nullable=False, comment="负责领域")
+    preferred_language: Mapped[str] = mapped_column(String(50), default="", nullable=False, comment="偏好语言")
     company_id: Mapped[int | None] = mapped_column(
         ForeignKey("companies.id", ondelete="SET NULL"),
         nullable=True,

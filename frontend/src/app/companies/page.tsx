@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { EmptyState, PageHeader } from "@/components/common";
-import { Alert, Badge, Button, Card, CardContent, Checkbox, Dialog, Input, Label, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableInner, TableRow } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardContent, Checkbox, Dialog, Input, Label, Select, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableInner, TableRow } from "@/components/ui";
 import { api, type BatchOperationResponse, type Company } from "@/lib/api";
 import { extractErrorMessage, formatDate } from "@/lib/utils";
 
@@ -12,6 +12,11 @@ type CompanyFormState = {
   name: string;
   industry: string;
   size: string;
+  customer_type: string;
+  application_scenario: string;
+  target_market: string;
+  equipment_interest: string;
+  consumables_interest: string;
   website: string;
   address: string;
 };
@@ -20,6 +25,11 @@ const defaultForm: CompanyFormState = {
   name: "",
   industry: "",
   size: "",
+  customer_type: "",
+  application_scenario: "",
+  target_market: "",
+  equipment_interest: "",
+  consumables_interest: "",
   website: "",
   address: ""
 };
@@ -37,6 +47,9 @@ export default function CompaniesPage() {
   const searchParams = useSearchParams();
   const [companies, setCompanies] = useState<Company[]>([]);
   const [search, setSearch] = useState("");
+  const [customerTypeFilter, setCustomerTypeFilter] = useState("all");
+  const [scenarioFilter, setScenarioFilter] = useState("all");
+  const [marketFilter, setMarketFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,11 +83,36 @@ export default function CompaniesPage() {
     setSelectedCompanyIds((prev) => prev.filter((id) => companies.some((company) => company.id === id)));
   }, [companies]);
 
+  const customerTypeOptions = useMemo(() => Array.from(new Set(companies.map((item) => item.customer_type).filter(Boolean))), [companies]);
+  const scenarioOptions = useMemo(() => Array.from(new Set(companies.map((item) => item.application_scenario).filter(Boolean))), [companies]);
+  const marketOptions = useMemo(() => Array.from(new Set(companies.map((item) => item.target_market).filter(Boolean))), [companies]);
+
   const filtered = useMemo(() => {
     const keyword = search.trim().toLowerCase();
-    if (!keyword) return companies;
-    return companies.filter((item) => [item.name, item.industry, item.size, item.website, item.address].join(" ").toLowerCase().includes(keyword));
-  }, [companies, search]);
+    return companies.filter((item) => {
+      const matchesKeyword =
+        !keyword ||
+        [
+          item.name,
+          item.industry,
+          item.size,
+          item.customer_type,
+          item.application_scenario,
+          item.target_market,
+          item.equipment_interest,
+          item.consumables_interest,
+          item.website,
+          item.address
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(keyword);
+      const matchesCustomerType = customerTypeFilter === "all" || item.customer_type === customerTypeFilter;
+      const matchesScenario = scenarioFilter === "all" || item.application_scenario === scenarioFilter;
+      const matchesMarket = marketFilter === "all" || item.target_market === marketFilter;
+      return matchesKeyword && matchesCustomerType && matchesScenario && matchesMarket;
+    });
+  }, [companies, customerTypeFilter, marketFilter, scenarioFilter, search]);
 
   const allFilteredChecked = filtered.length > 0 && filtered.every((company) => selectedCompanyIds.includes(company.id));
 
@@ -146,7 +184,7 @@ export default function CompaniesPage() {
     <div className="space-y-6">
       <PageHeader
         title="公司管理"
-        description="维护客户公司档案，包括行业、规模、官网和地址信息。"
+        description="维护全球印刷客户、代理商和工厂档案，包括客户类型、应用场景、目标市场及设备/耗材兴趣。"
         action={
           <Button
             onClick={() => {
@@ -167,8 +205,32 @@ export default function CompaniesPage() {
       ) : null}
 
       <Card>
-        <CardContent className="py-6">
-          <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索公司名称、行业、规模或官网" />
+        <CardContent className="grid gap-3 py-6 md:grid-cols-2 xl:grid-cols-4">
+          <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索公司名称、客户类型、应用场景、市场或设备/耗材兴趣" />
+          <Select value={customerTypeFilter} onChange={(event) => setCustomerTypeFilter(event.target.value)}>
+            <option value="all">全部客户类型</option>
+            {customerTypeOptions.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </Select>
+          <Select value={scenarioFilter} onChange={(event) => setScenarioFilter(event.target.value)}>
+            <option value="all">全部应用场景</option>
+            {scenarioOptions.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </Select>
+          <Select value={marketFilter} onChange={(event) => setMarketFilter(event.target.value)}>
+            <option value="all">全部目标市场</option>
+            {marketOptions.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </Select>
         </CardContent>
       </Card>
 
@@ -220,6 +282,8 @@ export default function CompaniesPage() {
                 </TableHeaderCell>
                 <TableHeaderCell>公司名称</TableHeaderCell>
                 <TableHeaderCell>行业 / 规模</TableHeaderCell>
+                <TableHeaderCell>客户画像</TableHeaderCell>
+                <TableHeaderCell>设备 / 耗材</TableHeaderCell>
                 <TableHeaderCell>官网 / 地址</TableHeaderCell>
                 <TableHeaderCell>企业调研摘要</TableHeaderCell>
                 <TableHeaderCell>更新时间</TableHeaderCell>
@@ -247,6 +311,15 @@ export default function CompaniesPage() {
                     <div className="mt-1 text-xs text-slate-500">{company.size || "未设置规模"}</div>
                   </TableCell>
                   <TableCell>
+                    <div>{company.customer_type || "未设置客户类型"}</div>
+                    <div className="mt-1 text-xs text-slate-500">{company.application_scenario || "未设置应用场景"}</div>
+                    <div className="mt-1 text-xs text-slate-500">{company.target_market || "未设置目标市场"}</div>
+                  </TableCell>
+                  <TableCell>
+                    <div>{company.equipment_interest || "未设置设备兴趣"}</div>
+                    <div className="mt-1 text-xs text-slate-500">{company.consumables_interest || "未设置耗材兴趣"}</div>
+                  </TableCell>
+                  <TableCell>
                     <div>{company.website || "-"}</div>
                     <div className="mt-1 text-xs text-slate-500">{company.address || "-"}</div>
                   </TableCell>
@@ -264,6 +337,11 @@ export default function CompaniesPage() {
                             name: company.name,
                             industry: company.industry,
                             size: company.size,
+                            customer_type: company.customer_type,
+                            application_scenario: company.application_scenario,
+                            target_market: company.target_market,
+                            equipment_interest: company.equipment_interest,
+                            consumables_interest: company.consumables_interest,
                             website: company.website,
                             address: company.address
                           });
@@ -297,6 +375,26 @@ export default function CompaniesPage() {
           <div className="space-y-2">
             <Label>公司规模</Label>
             <Input value={form.size} onChange={(event) => setForm((prev) => ({ ...prev, size: event.target.value }))} />
+          </div>
+          <div className="space-y-2">
+            <Label>客户类型</Label>
+            <Input value={form.customer_type} onChange={(event) => setForm((prev) => ({ ...prev, customer_type: event.target.value }))} placeholder="例如：包装印刷厂 / 代理商 / 标签厂" />
+          </div>
+          <div className="space-y-2">
+            <Label>应用场景</Label>
+            <Input value={form.application_scenario} onChange={(event) => setForm((prev) => ({ ...prev, application_scenario: event.target.value }))} placeholder="例如：彩盒包装 / 广告喷绘 / 标签印刷" />
+          </div>
+          <div className="space-y-2">
+            <Label>目标市场</Label>
+            <Input value={form.target_market} onChange={(event) => setForm((prev) => ({ ...prev, target_market: event.target.value }))} placeholder="例如：欧洲 / 东南亚 / 拉美" />
+          </div>
+          <div className="space-y-2">
+            <Label>关注设备类型</Label>
+            <Input value={form.equipment_interest} onChange={(event) => setForm((prev) => ({ ...prev, equipment_interest: event.target.value }))} placeholder="例如：UV 平板机 / 标签数码机" />
+          </div>
+          <div className="space-y-2">
+            <Label>关注耗材类型</Label>
+            <Input value={form.consumables_interest} onChange={(event) => setForm((prev) => ({ ...prev, consumables_interest: event.target.value }))} placeholder="例如：墨水 / 标签材料 / PVC 介质" />
           </div>
           <div className="space-y-2">
             <Label>官网</Label>

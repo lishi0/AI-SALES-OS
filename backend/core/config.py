@@ -49,9 +49,14 @@ class Settings(BaseSettings):
     smtp_use_tls: bool = Field(default=True, alias="SMTP_USE_TLS")
     smtp_from_email: str = Field(default="", alias="SMTP_FROM_EMAIL")
 
-    ai_search_provider: Literal["mock", "api"] = Field(default="mock", alias="AI_SEARCH_PROVIDER")
+    ai_search_provider: Literal["mock", "hybrid", "api"] = Field(default="hybrid", alias="AI_SEARCH_PROVIDER")
     ai_search_api_base_url: str = Field(default="", alias="AI_SEARCH_API_BASE_URL")
     ai_search_api_key: str = Field(default="", alias="AI_SEARCH_API_KEY")
+    ai_search_data_dir: str = Field(
+        default=str(PROJECT_ROOT / "backend" / "data" / "external_search"),
+        alias="AI_SEARCH_DATA_DIR",
+    )
+    ai_search_min_confidence: int = Field(default=55, alias="AI_SEARCH_MIN_CONFIDENCE")
 
     llm_provider: Literal["openai", "anthropic", "gemini"] = Field(default="openai", alias="LLM_PROVIDER")
     embedding_provider: str = Field(default="", alias="EMBEDDING_PROVIDER")
@@ -102,6 +107,19 @@ class Settings(BaseSettings):
         normalized = value.strip()
         if not normalized:
             return str(PROJECT_ROOT / "backend" / "data" / "knowledge")
+        path = Path(normalized)
+        if path.is_absolute():
+            return str(path)
+        return str((PROJECT_ROOT / path).resolve())
+
+    @field_validator("ai_search_data_dir", mode="before")
+    @classmethod
+    def normalize_ai_search_data_dir(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
+        normalized = value.strip()
+        if not normalized:
+            return str(PROJECT_ROOT / "backend" / "data" / "external_search")
         path = Path(normalized)
         if path.is_absolute():
             return str(path)

@@ -51,7 +51,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (isLoading || !isAuthenticated || (requiresAdmin && !isAdmin)) {
+  if (isLoading || !isAuthenticated || !session || (requiresAdmin && !isAdmin)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[radial-gradient(circle_at_top_left,_rgba(59,130,246,0.18),_transparent_32%),linear-gradient(180deg,_#f8fbff_0%,_#eef4ff_46%,_#f8fafc_100%)] px-6 text-slate-900">
         <div className="w-full max-w-md rounded-3xl border border-white/70 bg-white/85 p-8 text-center shadow-xl shadow-slate-200/40">
@@ -66,6 +66,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     logout();
     router.replace("/login");
   }
+
+  const currentSession = session;
 
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(59,130,246,0.18),_transparent_32%),linear-gradient(180deg,_#f8fbff_0%,_#eef4ff_46%,_#f8fafc_100%)] text-slate-900">
@@ -113,10 +115,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="flex items-center gap-3">
                 <div className="hidden items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2 text-right sm:flex">
                   <div>
-                    <div className="text-sm font-medium text-slate-900">{session.fullName}</div>
-                    <div className="text-xs text-slate-500">{session.email}</div>
+                    <div className="text-sm font-medium text-slate-900">{currentSession.fullName}</div>
+                    <div className="text-xs text-slate-500">{currentSession.email}</div>
                   </div>
-                  <Badge tone={session.role === "admin" ? "warning" : "info"}>{getSessionRoleLabel(session.role)}</Badge>
+                  <Badge tone={currentSession.role === "admin" ? "warning" : "info"}>{getSessionRoleLabel(currentSession.role)}</Badge>
                 </div>
                 <div className="rounded-full border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-medium text-sky-700">
                   鉴权已生效
@@ -145,10 +147,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Button>
             </div>
             <div className="mb-4 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm">
-              <div className="font-medium text-white">{session.fullName}</div>
-              <div className="mt-1 text-xs text-slate-400">{session.email}</div>
+              <div className="font-medium text-white">{currentSession.fullName}</div>
+              <div className="mt-1 text-xs text-slate-400">{currentSession.email}</div>
               <div className="mt-2">
-                <Badge tone={session.role === "admin" ? "warning" : "info"}>{getSessionRoleLabel(session.role)}</Badge>
+                <Badge tone={currentSession.role === "admin" ? "warning" : "info"}>{getSessionRoleLabel(currentSession.role)}</Badge>
               </div>
             </div>
             <div className="space-y-2">

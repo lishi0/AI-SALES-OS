@@ -1,0 +1,15 @@
+name,website,location,industry,company_size,summary,signals,source_label
+Sample Packaging Buyer GmbH,https://www.sample-packaging-buyer.example,德国汉堡,包装印刷,200-500,主营彩盒和短版包装采购，公开资料显示关注数码印刷设备升级,buyer|packaging|digital-printing|import,customs-template
+Sample Label Converter Co.,https://www.sample-label-converter.example,越南胡志明市,标签印刷,100-200,服务食品和日化标签订单，存在标签设备和材料采购需求,label|converter|procurement|export,directory-template
+Brazil Beverage Label Partners,https://www.brazil-beverage-label.example,巴西圣保罗,标签印刷,200-500,服务饮料和快消品牌标签订单，公开资料显示存在卷对卷标签机升级计划,label|beverage|roll-to-roll|sample,exhibition-template
+Poland Carton Print Hub,https://www.poland-carton-print.example,波兰波兹南,瓦楞包装,500-1000,主营纸箱和彩盒印刷，公开询盘显示正在寻找更高效率的包装数码印刷设备,carton|packaging|equipment-upgrade|buyer,customs-template
+Thailand Sign Graphics Group,https://www.thailand-sign-graphics.example,泰国曼谷,广告喷绘,100-200,面向商场连锁和会展活动提供喷绘制作服务，存在大幅面设备和喷绘材料补货需求,sign|display|wide-format|ink,directory-template
+Turkey Textile Transfer Studio,https://www.turkey-textile-transfer.example,土耳其布尔萨,纺织印花,50-100,服务运动服和家纺订单，公开资料显示持续测试热转印设备和纺织墨水,textile|transfer|fabric|sampling,exhibition-template
+Kenya Print Distribution Center,https://www.kenya-print-distribution.example,肯尼亚内罗毕,设备代理/经销,100-200,覆盖东非多国的打印设备渠道销售与备件服务，适合跟进区域代理合作,dealer|channel|spare-parts|distribution,directory-template
+Chile Packaging Proofing Lab,https://www.chile-packaging-proofing.example,智利圣地亚哥,包装印刷,50-100,主打食品包装打样和小批量快返，公开信号显示对样机测试和环保墨水有明确兴趣,packaging|proofing|sample|eco-ink,customs-template
+Colombia Label Converter Alliance,https://www.colombia-label-converter.example,哥伦比亚麦德林,标签印刷,100-200,服务食品和医药标签订单，公开信号显示正在寻找稳定的标签机与不干胶耗材供应,label|pharma|food|material,directory-template
+Saudi Print Channel Hub,https://www.saudi-print-channel.example,沙特利雅得,设备代理/经销,200-500,覆盖沙特和海湾市场的打印设备渠道销售与售后服务，适合跟进区域总代合作,dealer|middle-east|channel|after-sales,directory-template
+Italy Luxury Packaging House,https://www.italy-luxury-packaging.example,意大利米兰,包装印刷,200-500,面向化妆品和奢侈品礼盒订单，公开资料显示关注高品质短版包装设备与打样能力,packaging|luxury-box|sampling|digital-printing,exhibition-template
+Spain Corrugated Export Mill,https://www.spain-corrugated-export.example,西班牙瓦伦西亚,瓦楞包装,500-1000,主营出口纸箱和彩盒订单，存在高速换单生产和包装数码设备升级需求,carton|export|packaging|fast-turnover,customs-template
+UAE Sign Equipment Distributor,https://www.uae-sign-distributor.example,阿联酋沙迦,设备代理/经销,100-200,服务中东广告喷绘与展示制作客户，公开资料显示持续补货喷绘设备备件和墨水,dealer|sign|spare-parts|ink,directory-template
+Peru Flexible Packaging Buyer,https://www.peru-flex-packaging.example,秘鲁利马,包装印刷,200-500,面向食品软包装订单，公开贸易记录显示正在寻找柔版与数码混合包装生产方案,buyer|flex-packaging|food|trade,customs-template

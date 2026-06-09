@@ -11,9 +11,12 @@ class ContactBase(BaseModel):
     email: str = Field(default="", max_length=320, description="邮箱")
     phone: str = Field(default="", max_length=50, description="手机号")
     position: str = Field(default="", max_length=100, description="职位")
+    decision_role: str = Field(default="", max_length=100, description="决策角色")
+    responsibility_area: str = Field(default="", max_length=100, description="负责领域")
+    preferred_language: str = Field(default="", max_length=50, description="偏好语言")
     company_id: int | None = Field(default=None, description="所属公司ID")
 
-    @field_validator("name", "email", "phone", "position", mode="before")
+    @field_validator("name", "email", "phone", "position", "decision_role", "responsibility_area", "preferred_language", mode="before")
     @classmethod
     def normalize_text(cls, value: object) -> object:
         if isinstance(value, str):
@@ -54,9 +57,12 @@ class ContactUpdate(BaseModel):
     email: str | None = Field(default=None, max_length=320, description="邮箱")
     phone: str | None = Field(default=None, max_length=50, description="手机号")
     position: str | None = Field(default=None, max_length=100, description="职位")
+    decision_role: str | None = Field(default=None, max_length=100, description="决策角色")
+    responsibility_area: str | None = Field(default=None, max_length=100, description="负责领域")
+    preferred_language: str | None = Field(default=None, max_length=50, description="偏好语言")
     company_id: int | None = Field(default=None, description="所属公司ID")
 
-    @field_validator("name", "email", "phone", "position", mode="before")
+    @field_validator("name", "email", "phone", "position", "decision_role", "responsibility_area", "preferred_language", mode="before")
     @classmethod
     def normalize_optional_text(cls, value: object) -> object:
         if isinstance(value, str):

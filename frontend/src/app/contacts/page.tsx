@@ -13,6 +13,9 @@ type ContactFormState = {
   email: string;
   phone: string;
   position: string;
+  decision_role: string;
+  responsibility_area: string;
+  preferred_language: string;
   company_id: string;
 };
 
@@ -21,6 +24,9 @@ const defaultForm: ContactFormState = {
   email: "",
   phone: "",
   position: "",
+  decision_role: "",
+  responsibility_area: "",
+  preferred_language: "中文",
   company_id: ""
 };
 
@@ -38,6 +44,9 @@ export default function ContactsPage() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [search, setSearch] = useState("");
+  const [decisionRoleFilter, setDecisionRoleFilter] = useState("all");
+  const [responsibilityFilter, setResponsibilityFilter] = useState("all");
+  const [languageFilter, setLanguageFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,11 +88,24 @@ export default function ContactsPage() {
   }, [companies]);
 
   const companyMap = useMemo(() => new Map(companies.map((item) => [item.id, item])), [companies]);
+  const decisionRoleOptions = useMemo(() => Array.from(new Set(contacts.map((item) => item.decision_role).filter(Boolean))), [contacts]);
+  const responsibilityOptions = useMemo(() => Array.from(new Set(contacts.map((item) => item.responsibility_area).filter(Boolean))), [contacts]);
+  const languageOptions = useMemo(() => Array.from(new Set(contacts.map((item) => item.preferred_language).filter(Boolean))), [contacts]);
   const filtered = useMemo(() => {
     const keyword = search.trim().toLowerCase();
-    if (!keyword) return contacts;
-    return contacts.filter((item) => [item.name, item.email, item.phone, item.position].join(" ").toLowerCase().includes(keyword));
-  }, [contacts, search]);
+    return contacts.filter((item) => {
+      const matchesKeyword =
+        !keyword ||
+        [item.name, item.email, item.phone, item.position, item.decision_role, item.responsibility_area, item.preferred_language]
+          .join(" ")
+          .toLowerCase()
+          .includes(keyword);
+      const matchesDecisionRole = decisionRoleFilter === "all" || item.decision_role === decisionRoleFilter;
+      const matchesResponsibility = responsibilityFilter === "all" || item.responsibility_area === responsibilityFilter;
+      const matchesLanguage = languageFilter === "all" || item.preferred_language === languageFilter;
+      return matchesKeyword && matchesDecisionRole && matchesResponsibility && matchesLanguage;
+    });
+  }, [contacts, decisionRoleFilter, languageFilter, responsibilityFilter, search]);
   const allFilteredChecked = filtered.length > 0 && filtered.every((contact) => selectedContactIds.includes(contact.id));
 
   async function handleSubmit() {
@@ -96,6 +118,9 @@ export default function ContactsPage() {
         email: form.email,
         phone: form.phone,
         position: form.position,
+        decision_role: form.decision_role,
+        responsibility_area: form.responsibility_area,
+        preferred_language: form.preferred_language,
         company_id: toNumberOrNull(form.company_id)
       };
       if (editing) {
@@ -178,7 +203,7 @@ export default function ContactsPage() {
     <div className="space-y-6">
       <PageHeader
         title="联系人管理"
-        description="维护联系人姓名、职位、联系方式和所属公司。"
+        description="维护采购、设备、生产和渠道负责人信息，包括决策角色、负责领域与语言偏好。"
         action={
           <Button
             onClick={() => {
@@ -199,8 +224,32 @@ export default function ContactsPage() {
       ) : null}
 
       <Card>
-        <CardContent className="py-6">
-          <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索联系人姓名、邮箱、电话或职位" />
+        <CardContent className="grid gap-3 py-6 md:grid-cols-2 xl:grid-cols-4">
+          <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索联系人姓名、邮箱、职位、决策角色或负责领域" />
+          <Select value={decisionRoleFilter} onChange={(event) => setDecisionRoleFilter(event.target.value)}>
+            <option value="all">全部决策角色</option>
+            {decisionRoleOptions.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </Select>
+          <Select value={responsibilityFilter} onChange={(event) => setResponsibilityFilter(event.target.value)}>
+            <option value="all">全部负责领域</option>
+            {responsibilityOptions.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </Select>
+          <Select value={languageFilter} onChange={(event) => setLanguageFilter(event.target.value)}>
+            <option value="all">全部语言</option>
+            {languageOptions.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </Select>
         </CardContent>
       </Card>
 
@@ -273,6 +322,7 @@ export default function ContactsPage() {
                 <TableHeaderCell>联系人</TableHeaderCell>
                 <TableHeaderCell>联系方式</TableHeaderCell>
                 <TableHeaderCell>职位 / 公司</TableHeaderCell>
+                <TableHeaderCell>角色画像</TableHeaderCell>
                 <TableHeaderCell>更新时间</TableHeaderCell>
                 <TableHeaderCell className="text-right">操作</TableHeaderCell>
               </tr>
@@ -299,6 +349,11 @@ export default function ContactsPage() {
                     <div>{contact.position || "-"}</div>
                     <div className="mt-1 text-xs text-slate-500">{contact.company_id ? companyMap.get(contact.company_id)?.name ?? `#${contact.company_id}` : "未关联公司"}</div>
                   </TableCell>
+                  <TableCell>
+                    <div>{contact.decision_role || "未设置决策角色"}</div>
+                    <div className="mt-1 text-xs text-slate-500">{contact.responsibility_area || "未设置负责领域"}</div>
+                    <div className="mt-1 text-xs text-slate-500">{contact.preferred_language || "未设置语言"}</div>
+                  </TableCell>
                   <TableCell>{formatDate(contact.updated_at)}</TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-2">
@@ -311,6 +366,9 @@ export default function ContactsPage() {
                             email: contact.email,
                             phone: contact.phone,
                             position: contact.position,
+                            decision_role: contact.decision_role,
+                            responsibility_area: contact.responsibility_area,
+                            preferred_language: contact.preferred_language,
                             company_id: contact.company_id ? String(contact.company_id) : ""
                           });
                           setFormOpen(true);
@@ -347,6 +405,23 @@ export default function ContactsPage() {
           <div className="space-y-2">
             <Label>职位</Label>
             <Input value={form.position} onChange={(event) => setForm((prev) => ({ ...prev, position: event.target.value }))} />
+          </div>
+          <div className="space-y-2">
+            <Label>决策角色</Label>
+            <Input value={form.decision_role} onChange={(event) => setForm((prev) => ({ ...prev, decision_role: event.target.value }))} placeholder="例如：决策人 / 影响者 / 使用者" />
+          </div>
+          <div className="space-y-2">
+            <Label>负责领域</Label>
+            <Input value={form.responsibility_area} onChange={(event) => setForm((prev) => ({ ...prev, responsibility_area: event.target.value }))} placeholder="例如：采购 / 设备 / 生产 / 渠道" />
+          </div>
+          <div className="space-y-2 md:col-span-2">
+            <Label>偏好语言</Label>
+            <Select value={form.preferred_language} onChange={(event) => setForm((prev) => ({ ...prev, preferred_language: event.target.value }))}>
+              <option value="中文">中文</option>
+              <option value="英文">英文</option>
+              <option value="西班牙语">西班牙语</option>
+              <option value="葡萄牙语">葡萄牙语</option>
+            </Select>
           </div>
           <div className="space-y-2 md:col-span-2">
             <Label>所属公司</Label>

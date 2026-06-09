@@ -72,46 +72,46 @@ class ResearchAgent(BaseAgent):
             "industry": industry,
             "stage": stage,
             "size_estimate": size,
-            "description": f"{company_name}大概率属于{industry}相关企业，当前处于{stage}发展阶段。",
+            "description": f"{company_name}大概率属于{industry}相关企业，当前处于{stage}发展阶段，值得评估其设备升级、产线扩容或耗材合作机会。",
             "business_focus": self._infer_business_focus(industry),
         }
 
     def _build_industry_insights(self, company_name: str, industry: str) -> list[dict[str, str]]:
         common_insights = [
             {
-                "topic": "数字化升级",
-                "insight": f"{industry}企业普遍在推进流程数字化，希望提升销售、运营与客户管理效率。",
+                "topic": "设备升级",
+                "insight": f"{industry}企业通常会围绕产能、色彩稳定性和交付效率推进设备升级。",
             },
             {
-                "topic": "AI 应用",
-                "insight": f"{industry}行业正在逐步引入 AI 能力，用于自动分析、内容生成和经营预测。",
+                "topic": "耗材复购",
+                "insight": f"{industry}行业通常存在墨水、介质、配件等耗材持续补货需求，适合长期跟进。",
             },
             {
-                "topic": "数据整合",
-                "insight": f"{company_name}所在行业对系统集成和数据统一管理的需求持续增强。",
+                "topic": "海外服务",
+                "insight": f"{company_name}所在行业更关注交付周期、本地售后、安装培训和备件供应能力。",
             },
         ]
 
         industry_specific = {
-            "SaaS/软件": {
-                "topic": "订阅增长",
-                "insight": "SaaS 企业更关注线索转化效率、续费率和客户生命周期价值。",
+            "广告喷绘/展示制作": {
+                "topic": "大幅面输出",
+                "insight": "广告喷绘企业更关注大幅面设备速度、色彩一致性和户外应用材料兼容性。",
             },
-            "制造业": {
-                "topic": "渠道协同",
-                "insight": "制造企业通常面临渠道管理复杂、销售过程分散和跨部门协同成本高的问题。",
+            "包装印刷": {
+                "topic": "短版包装",
+                "insight": "包装印刷厂通常更关注短版订单、换单效率、自动化衔接和稳定交货能力。",
             },
-            "零售/电商": {
-                "topic": "私域运营",
-                "insight": "零售与电商企业更重视客户标签、复购运营和营销自动化效率。",
+            "标签印刷": {
+                "topic": "卷对卷生产",
+                "insight": "标签企业通常重视可变数据、连续生产稳定性和长期耗材供应保障。",
             },
-            "金融服务": {
-                "topic": "合规与效率",
-                "insight": "金融服务企业通常在合规前提下追求更高的客户触达效率和服务标准化。",
+            "设备代理/经销": {
+                "topic": "区域代理合作",
+                "insight": "渠道商更关注品牌授权、利润空间、备件供应和本地售后支持体系。",
             },
-            "企业服务": {
-                "topic": "销售管理",
-                "insight": "企业服务公司更依赖标准化销售流程、商机推进节奏和团队协作机制。",
+            "纺织印花": {
+                "topic": "工业连续生产",
+                "insight": "纺织印花企业更看重打印速度、颜色还原和转印耗材的稳定供应。",
             },
         }
 
@@ -122,13 +122,13 @@ class ResearchAgent(BaseAgent):
 
     def _build_competitors(self, company_name: str, industry: str) -> list[dict[str, str]]:
         competitor_map = {
-            "SaaS/软件": ["销售易", "纷享销客", "HubSpot", "Zoho CRM"],
-            "制造业": ["用友", "金蝶", "Salesforce", "纷享销客"],
-            "零售/电商": ["有赞", "微盟", "Shopify", "HubSpot"],
-            "金融服务": ["Salesforce", "微软 Dynamics", "用友", "金蝶"],
-            "企业服务": ["销售易", "Salesforce", "HubSpot", "微软 Dynamics"],
+            "广告喷绘/展示制作": ["Mimaki", "Roland DG", "Epson", "HP Latex"],
+            "包装印刷": ["HP Indigo", "Canon", "Xeikon", "Heidelberg"],
+            "标签印刷": ["Mark Andy", "Domino", "Durst", "Konica Minolta"],
+            "设备代理/经销": ["Mimaki", "Epson", "Canon", "Roland DG"],
+            "纺织印花": ["Kornit", "Mimaki", "EFI Reggiani", "Epson"],
         }
-        names = competitor_map.get(industry, ["Salesforce", "HubSpot", "用友", "金蝶"])
+        names = competitor_map.get(industry, ["Mimaki", "Epson", "HP Indigo", "Canon"])
 
         results: list[dict[str, str]] = []
         for name in names:
@@ -143,48 +143,48 @@ class ResearchAgent(BaseAgent):
 
     def _build_opportunities(self, industry: str) -> list[str]:
         opportunities_map = {
-            "SaaS/软件": [
-                "可突出销售自动化、客户生命周期管理和数据分析能力。",
-                "可强调 AI 驱动的线索评分、邮件生成和知识库检索能力。",
+            "广告喷绘/展示制作": [
+                "可突出大幅面打印设备速度、稳定性、色彩表现和户外材料兼容能力。",
+                "可强调样机打样、安装培训和耗材长期供应能力。",
             ],
-            "制造业": [
-                "可突出渠道线索管理、商机协同和跨部门流程打通能力。",
-                "可强调销售过程标准化与客户资料统一沉淀能力。",
+            "包装印刷": [
+                "可突出短版包装、快换单和多应用场景覆盖能力。",
+                "可强调设备方案与耗材配套打包交付能力。",
             ],
-            "零售/电商": [
-                "可突出客户标签管理、复购运营和营销自动化能力。",
-                "可强调多渠道客户数据统一与精细化运营能力。",
+            "标签印刷": [
+                "可突出卷对卷标签、可变数据和高速稳定生产能力。",
+                "可强调墨水、介质和备件的持续供应保障。",
             ],
-            "金融服务": [
-                "可突出高质量客户跟进、流程留痕和数据可视化能力。",
-                "可强调服务流程规范化与客户洞察能力。",
+            "设备代理/经销": [
+                "可突出渠道授权、区域开发支持、备件供应与售后培训体系。",
+                "可强调样机展示、联合市场开发和利润空间设计。",
             ],
-            "企业服务": [
-                "可突出从线索到商机的全流程管理和团队协同能力。",
-                "可强调跟进效率提升和销售漏斗透明化能力。",
+            "纺织印花": [
+                "可突出工业打印效率、色彩稳定性和转印耗材适配能力。",
+                "可强调长期耗材补货与本地服务响应能力。",
             ],
         }
         return opportunities_map.get(
             industry,
             [
-                "可突出客户数据统一、销售流程规范化与自动化协同能力。",
-                "可强调 AI 分析和经营洞察对业务增长的帮助。",
+                "可突出设备稳定性、应用适配和售后服务响应能力。",
+                "可强调样机测试、备件支持和耗材长期合作价值。",
             ],
         )
 
     def _build_risks(self, industry: str) -> list[str]:
         common_risks = [
-            "客户可能已在使用现有 CRM 或内部系统，切换成本较高。",
-            "若缺乏明确业务负责人，项目推进节奏可能偏慢。",
-            "需求可能从单点问题开始，但最终会扩展到系统集成和流程改造。",
+            "客户可能已在使用其他打印设备品牌，替换或追加采购需要较强样机证明。",
+            "若缺乏明确采购或设备负责人，项目推进节奏可能偏慢。",
+            "需求可能从单台设备开始，但最终会延伸到耗材、备件和本地服务体系。",
         ]
 
-        if industry == "金融服务":
-            common_risks.append("金融类客户通常更关注数据安全、权限控制与合规要求。")
-        elif industry == "制造业":
-            common_risks.append("制造企业常涉及复杂组织结构，实施周期可能较长。")
-        elif industry == "零售/电商":
-            common_risks.append("零售业务变化快，客户更关注短期可见的运营收益。")
+        if industry == "设备代理/经销":
+            common_risks.append("渠道商通常更关注授权政策、价格保护和区域独家合作条件。")
+        elif industry == "包装印刷":
+            common_risks.append("包装客户常涉及打样验证和产线适配，成交周期可能偏长。")
+        elif industry == "广告喷绘/展示制作":
+            common_risks.append("广告客户更关注交付速度和画面效果，对设备稳定性要求较高。")
 
         return common_risks
 
@@ -199,46 +199,48 @@ class ResearchAgent(BaseAgent):
         competitor_name = competitors[0]["name"] if competitors else "主流厂商"
         return (
             f"{company_name}初步判断属于{industry}领域，当前更值得关注的方向是{insight_topic}，"
-            f"对标竞品可优先参考{competitor_name}等厂商。"
+            f"可优先对标{competitor_name}等厂商，并评估其设备升级、渠道合作或耗材补货机会。"
         )
 
     def _infer_industry(self, company_name: str) -> str:
         normalized = company_name.lower()
-        if any(keyword in normalized for keyword in ("软件", "saas", "科技", "智能", "网络", "云", "信息")):
-            return "SaaS/软件"
-        if any(keyword in normalized for keyword in ("制造", "机械", "工业", "装备", "材料")):
-            return "制造业"
-        if any(keyword in normalized for keyword in ("零售", "商贸", "电商", "百货", "消费")):
-            return "零售/电商"
-        if any(keyword in normalized for keyword in ("银行", "证券", "保险", "金融", "资本")):
-            return "金融服务"
-        return "企业服务"
+        if any(keyword in normalized for keyword in ("广告", "喷绘", "写真", "display", "sign")):
+            return "广告喷绘/展示制作"
+        if any(keyword in normalized for keyword in ("包装", "彩盒", "纸箱", "瓦楞", "pack")):
+            return "包装印刷"
+        if any(keyword in normalized for keyword in ("标签", "label", "sticker")):
+            return "标签印刷"
+        if any(keyword in normalized for keyword in ("代理", "经销", "渠道", "distributor", "dealer")):
+            return "设备代理/经销"
+        if any(keyword in normalized for keyword in ("纺织", "印花", "textile", "garment")):
+            return "纺织印花"
+        return "印刷制造/综合加工"
 
     def _infer_stage(self, company_name: str) -> str:
         normalized = company_name.lower()
         if any(keyword in normalized for keyword in ("集团", "控股", "股份", "有限公司")):
-            return "成长成熟期"
-        if any(keyword in normalized for keyword in ("科技", "智能", "创新", "创业")):
-            return "高速成长期"
-        return "稳定发展期"
+            return "规模化经营期"
+        if any(keyword in normalized for keyword in ("global", "international", "export", "海外")):
+            return "国际拓展期"
+        return "稳定经营期"
 
     def _infer_size(self, company_name: str) -> str:
         normalized = company_name.lower()
         if any(keyword in normalized for keyword in ("集团", "控股", "股份")):
-            return "中大型企业"
-        if any(keyword in normalized for keyword in ("科技", "智能", "网络", "软件")):
-            return "中型成长企业"
-        return "中小型企业"
+            return "中大型工厂或集团客户"
+        if any(keyword in normalized for keyword in ("global", "international", "代理", "经销")):
+            return "中型区域渠道商"
+        return "中小型生产或加工企业"
 
     def _infer_business_focus(self, industry: str) -> list[str]:
         focus_map = {
-            "SaaS/软件": ["客户获取", "订阅转化", "续费增长", "销售自动化"],
-            "制造业": ["渠道管理", "项目跟进", "客户沉淀", "跨部门协同"],
-            "零售/电商": ["用户运营", "复购增长", "多渠道整合", "数据分析"],
-            "金融服务": ["客户服务", "顾问式销售", "线索质量管理", "合规流程"],
-            "企业服务": ["线索管理", "商机推进", "客户成功", "团队协作"],
+            "广告喷绘/展示制作": ["大幅面输出", "喷绘写真", "展示制作", "快速交付"],
+            "包装印刷": ["短版包装", "彩盒印刷", "瓦楞纸箱", "多批次换单"],
+            "标签印刷": ["卷对卷标签", "可变数据", "稳定耗材供应", "高频复购"],
+            "设备代理/经销": ["区域分销", "品牌代理", "售后服务", "备件供应"],
+            "纺织印花": ["工业印花", "色彩管理", "连续生产", "转印耗材"],
         }
-        return focus_map.get(industry, ["客户管理", "销售流程", "数据分析"])
+        return focus_map.get(industry, ["设备采购", "产线升级", "耗材补货"])
 
     def _first_non_empty(self, *values: Any) -> str:
         for value in values:

@@ -168,7 +168,9 @@ AI-SALES-OS/
 ### AI 搜索中心
 
 - 统一入口搜索全网企业、CRM 和知识库
-- 当前默认 `mock` 模式，无需真实 API Key
+- 当前默认 `hybrid` 低成本混合模式，无需真实 API Key
+- 支持从 `backend/data/external_search/` 导入公开线索库 `CSV / JSON`
+- 公开线索库可来自海关买家名录、展会参展商、行业黄页、官网整理
 - 预留真实外部企业搜索 API 接入配置
 - AI 搜索结果可一键加入 CRM
 - 导入时自动去重并复用已有公司或线索
@@ -510,19 +512,26 @@ ADMIN_ACCOUNTS=[{"username":"ea","password":"00000000","email":"ea@local.admin",
 - `AI_SEARCH_PROVIDER`
 - `AI_SEARCH_API_BASE_URL`
 - `AI_SEARCH_API_KEY`
+- `AI_SEARCH_DATA_DIR`
+- `AI_SEARCH_MIN_CONFIDENCE`
 
 当前建议：
 
 ```env
-AI_SEARCH_PROVIDER=mock
+AI_SEARCH_PROVIDER=hybrid
 AI_SEARCH_API_BASE_URL=
 AI_SEARCH_API_KEY=
+AI_SEARCH_DATA_DIR=backend/data/external_search
+AI_SEARCH_MIN_CONFIDENCE=55
 ```
 
 说明：
 
-- `mock`：使用内置模拟全网企业搜索结果
+- `mock`：使用内置行业样本结果
+- `hybrid`：优先搜索公开线索库，再用内置行业样本补全，推荐默认使用
 - `api`：预留给后续接入你的真实企业搜索 API
+- `AI_SEARCH_DATA_DIR`：放置公开线索库文件，支持 `CSV / JSON`
+- `AI_SEARCH_MIN_CONFIDENCE`：低于该置信度的公开线索不进入结果列表
 
 ### LLM 配置
 
@@ -833,12 +842,19 @@ http://backend:8000
 
 ### 5. AI 搜索中心没有真实联网搜索
 
-这是当前版本的预期行为。
+这是当前版本的预期行为，但现在已经不是只能看纯模拟数据。
 
 默认情况下：
 
-- `AI_SEARCH_PROVIDER=mock`
-- 返回的是模拟全网企业数据
+- `AI_SEARCH_PROVIDER=hybrid`
+- 优先读取 `backend/data/external_search/` 下的公开线索库文件
+- 当公开线索不足时，再用系统内置行业样本补全
+
+推荐低成本方案：
+
+- 把海关买家名录、展会参展商、行业黄页、官网整理数据导出为 `CSV / JSON`
+- 放入 `backend/data/external_search/`
+- 让系统按行业匹配度、采购/贸易信号、官网完整度自动排序
 
 当你后续提供真实 API 时，只需要在 `.env` 中切换配置即可。
 

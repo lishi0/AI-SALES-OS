@@ -20,6 +20,99 @@ export function formatDate(value?: string | null) {
   }).format(date);
 }
 
+export function parseDateValue(value?: string | null) {
+  if (!value) return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function startOfDay(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+export type FollowUpState = "none" | "scheduled" | "today" | "upcoming" | "overdue";
+
+export function getFollowUpState(value?: string | null): FollowUpState {
+  const due = parseDateValue(value);
+  if (!due) return "none";
+  const now = new Date();
+  const today = startOfDay(now);
+  const dueDay = startOfDay(due);
+  const diffDays = Math.round((dueDay.getTime() - today.getTime()) / 86400000);
+  if (diffDays < 0) return "overdue";
+  if (diffDays === 0) return "today";
+  if (diffDays <= 3) return "upcoming";
+  return "scheduled";
+}
+
+export function getFollowUpStateLabel(state: FollowUpState) {
+  if (state === "overdue") return "超期未跟进";
+  if (state === "today") return "今日待跟进";
+  if (state === "upcoming") return "3天内到期";
+  if (state === "scheduled") return "已安排";
+  return "未设置";
+}
+
+export function toDateTimeLocalValue(value?: string | null) {
+  const parsed = parseDateValue(value);
+  if (!parsed) return "";
+  const local = new Date(parsed.getTime() - parsed.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 16);
+}
+
+export function addDaysDateTimeLocal(days: number) {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+  return date.toISOString().slice(0, 16);
+}
+
+export function appendTaskHistory(
+  history: Array<Record<string, unknown>> | undefined,
+  entry: Record<string, unknown>
+) {
+  return [...(history ?? []), entry];
+}
+
+export function getTaskCompletionRate(items: Array<{ follow_up_task_status?: string }>) {
+  if (items.length === 0) return 0;
+  const completed = items.filter((item) => item.follow_up_task_status === "completed").length;
+  return Math.round((completed / items.length) * 100);
+}
+
+export function getDaysSince(value?: string | null) {
+  const parsed = parseDateValue(value);
+  if (!parsed) return null;
+  const diff = Date.now() - parsed.getTime();
+  return Math.floor(diff / 86400000);
+}
+
+export function isLongPendingTask(item: {
+  follow_up_task_status?: string;
+  last_follow_up_at?: string;
+  next_follow_up_at?: string;
+}) {
+  if (item.follow_up_task_status === "completed") return false;
+  const baseDays = getDaysSince(item.last_follow_up_at) ?? getDaysSince(item.next_follow_up_at);
+  return baseDays !== null && baseDays >= 7;
+}
+
+export function getTaskPriorityScore(item: {
+  score?: number;
+  next_follow_up_at?: string;
+  follow_up_task_status?: string;
+  sample_required?: boolean;
+}) {
+  let total = Number(item.score ?? 0);
+  const state = getFollowUpState(item.next_follow_up_at);
+  if (state === "overdue") total += 40;
+  if (state === "today") total += 20;
+  if (state === "upcoming") total += 10;
+  if (item.sample_required) total += 10;
+  if (item.follow_up_task_status === "completed") total -= 100;
+  return total;
+}
+
 export function formatCurrency(value?: number | string | null) {
   const amount = Number(value ?? 0);
   return new Intl.NumberFormat("zh-CN", {

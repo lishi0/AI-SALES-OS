@@ -72,6 +72,10 @@ class AISearchAddToCRMRequest(BaseModel):
     contact_email: str = Field(default="", max_length=320, description="联系人邮箱")
     contact_phone: str = Field(default="", max_length=50, description="联系人手机号")
     contact_position: str = Field(default="", max_length=100, description="联系人职位")
+    customer_type_override: str = Field(default="", max_length=100, description="客户类型覆盖")
+    sample_required_override: bool | None = Field(default=None, description="是否强制标记为打样客户")
+    follow_stage_override: str = Field(default="", max_length=100, description="跟进阶段覆盖")
+    purchase_cycle_override: str = Field(default="", max_length=100, description="采购周期覆盖")
 
 
 class AISearchAddToCRMResponse(BaseModel):

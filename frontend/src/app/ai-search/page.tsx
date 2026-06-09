@@ -10,9 +10,9 @@ import { normalizeText } from "@/lib/utils";
 import { extractErrorMessage } from "@/lib/utils";
 
 const exampleQueries = [
-  "找 AI SaaS 行业、销售负责人关注增长和自动化的企业",
-  "找制造业、1000 人以上、适合做销售数字化改造的企业",
-  "找出海企业、CRM 协同需求强、适合优先触达的目标客户",
+  "找拉美标签印刷客户，优先看饮料、医药和食品标签订单里有设备升级需求的企业",
+  "找中东打印设备代理商，优先看有安装售后能力和备件补货信号的渠道客户",
+  "找欧洲包装印刷厂，优先看彩盒、瓦楞和奢侈品包装里有打样或短版需求的企业",
 ];
 
 type ImportFormState = {
@@ -50,12 +50,12 @@ export default function AISearchPage() {
     contact_name: "",
     contact_email: "",
     contact_phone: "",
-    contact_position: "业务负责人"
+    contact_position: "采购负责人"
   });
   const [batchImportForm, setBatchImportForm] = useState<BatchImportFormState>({
     lead_name_prefix: "",
     owner_name: "",
-    contact_position: "业务负责人"
+    contact_position: "采购负责人"
   });
 
   function getCompanyKey(company: AISearchExternalCompany) {
@@ -76,10 +76,10 @@ export default function AISearchPage() {
     setImportForm({
       lead_name: company.name,
       owner_name: "",
-      contact_name: `${company.name} 业务负责人`,
+      contact_name: `${company.name} 采购负责人`,
       contact_email: "",
       contact_phone: "",
-      contact_position: "业务负责人"
+      contact_position: "采购负责人"
     });
   }
 
@@ -157,6 +157,51 @@ export default function AISearchPage() {
     }
   }
 
+  async function handleQuickImport(
+    company: AISearchExternalCompany,
+    mode: "dealer" | "sample"
+  ) {
+    setImportingKey(getCompanyKey(company));
+    setImportFeedback(null);
+    setError(null);
+    try {
+      const response = await api.addAISearchResultToCRM({
+        name: company.name,
+        website: company.website,
+        location: company.location,
+        industry: company.industry,
+        company_size: company.company_size,
+        summary: company.summary,
+        why_matched: company.why_matched,
+        signals: company.signals,
+        source_label: company.source_label,
+        lead_name: mode === "dealer" ? `渠道合作 ${company.name}` : `重点打样 ${company.name}`,
+        owner_name: "",
+        contact_name: `${company.name} 采购负责人`,
+        contact_email: "",
+        contact_phone: "",
+        contact_position: mode === "dealer" ? "渠道负责人" : "采购负责人",
+        customer_type_override: mode === "dealer" ? "代理商/经销商" : "",
+        sample_required_override: mode === "sample" ? true : null,
+        follow_stage_override: mode === "dealer" ? "渠道洽谈" : "打样跟进",
+        purchase_cycle_override: mode === "sample" ? "打样后评估" : ""
+      });
+      setImportFeedback({
+        tone: "success",
+        message: mode === "dealer" ? `已按代理商/经销商模式导入：${response.data.message}` : `已按重点打样客户模式导入：${response.data.message}`,
+        data: response.data
+      });
+      await handleSearch(result?.query ?? query, { preserveFeedback: true });
+    } catch (importError) {
+      setImportFeedback({
+        tone: "danger",
+        message: extractErrorMessage(importError)
+      });
+    } finally {
+      setImportingKey(null);
+    }
+  }
+
   useEffect(() => {
     const externalKeys = new Set((result?.external_companies ?? []).map((company) => getCompanyKey(company)));
     setSelectedCompanyKeys((prev) => prev.filter((key) => externalKeys.has(key)));
@@ -190,7 +235,7 @@ export default function AISearchPage() {
     try {
       const prefix = normalizeText(batchImportForm.lead_name_prefix);
       const ownerName = normalizeText(batchImportForm.owner_name);
-      const contactPosition = normalizeText(batchImportForm.contact_position) || "业务负责人";
+      const contactPosition = normalizeText(batchImportForm.contact_position) || "采购负责人";
       const response = await api.batchAddAISearchResultsToCRM({
         items: selectedCompanies.map((company) => ({
           name: company.name,
@@ -204,7 +249,7 @@ export default function AISearchPage() {
           source_label: company.source_label,
           lead_name: prefix ? `${prefix} ${company.name}` : company.name,
           owner_name: ownerName,
-          contact_name: `${company.name} 业务负责人`,
+          contact_name: `${company.name} 采购负责人`,
           contact_email: "",
           contact_phone: "",
           contact_position: contactPosition
@@ -230,7 +275,7 @@ export default function AISearchPage() {
     <div className="space-y-6">
       <PageHeader
         title="统一 AI 搜索中心"
-        description="一个输入框同时搜索模拟全网企业、内部 CRM 数据和知识库内容。当前默认使用模拟模式，后续可直接切换到你的真实企业搜索 API。"
+        description="一个输入框同时搜索公开线索库、内部 CRM 和知识库。当前优先面向打印机与耗材出海场景，使用低成本混合模式：公开 CSV/JSON 线索库 + 行业规则评分 + 系统样本补全。"
       />
 
       {error ? <Alert tone="danger">{error}</Alert> : null}
@@ -272,8 +317,8 @@ export default function AISearchPage() {
         <CardHeader>
           <div className="flex flex-wrap items-center gap-3">
             <CardTitle className="text-base">搜索输入</CardTitle>
-            <Badge tone="info">模拟模式</Badge>
-            <Badge>全网企业 + CRM + 知识库</Badge>
+            <Badge tone="info">低成本混合模式</Badge>
+            <Badge>公开线索库 + CRM + 产品知识库</Badge>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -281,7 +326,7 @@ export default function AISearchPage() {
             <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="例如：找 AI SaaS 行业、销售负责人关注增长和自动化的企业"
+              placeholder="例如：找中东广告喷绘代理商，优先看有安装售后、备件补货和大幅面设备需求的客户"
             />
             <Button onClick={() => void handleSearch()} disabled={!query.trim() || loading}>
               {loading ? "搜索中..." : "开始统一搜索"}
@@ -351,13 +396,16 @@ export default function AISearchPage() {
                   <div className="mt-2 text-slate-600">{result.knowledge_summary}</div>
                 </div>
               </div>
+              <div className="rounded-2xl border border-sky-100 bg-sky-50 p-4 text-xs leading-6 text-sky-900">
+                推荐做法：把拉美标签厂名单、中东代理商目录、欧洲包装展会参展商、海关买家名录导出成 `CSV/JSON` 放到 `backend/data/external_search/`，系统会优先用这些公开线索做排序，再用行业样本补全缺口。
+              </div>
             </CardContent>
           </Card>
 
           <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">模拟全网企业搜索结果</CardTitle>
+                <CardTitle className="text-base">公开线索库 + 行业样本搜索结果</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 {result.external_companies.length > 0 ? (
@@ -385,7 +433,7 @@ export default function AISearchPage() {
                         <Input
                           value={batchImportForm.lead_name_prefix}
                           onChange={(event) => setBatchImportForm((prev) => ({ ...prev, lead_name_prefix: event.target.value }))}
-                          placeholder="例如：重点跟进"
+                          placeholder="例如：包装客户 / 代理合作"
                         />
                       </div>
                       <div className="space-y-2">
@@ -393,7 +441,7 @@ export default function AISearchPage() {
                         <Input
                           value={batchImportForm.owner_name}
                           onChange={(event) => setBatchImportForm((prev) => ({ ...prev, owner_name: event.target.value }))}
-                          placeholder="例如：华东销售负责人"
+                          placeholder="例如：海外渠道负责人"
                         />
                       </div>
                       <div className="space-y-2">
@@ -401,12 +449,12 @@ export default function AISearchPage() {
                         <Input
                           value={batchImportForm.contact_position}
                           onChange={(event) => setBatchImportForm((prev) => ({ ...prev, contact_position: event.target.value }))}
-                          placeholder="默认自动生成业务负责人"
+                          placeholder="默认自动生成采购负责人"
                         />
                       </div>
                     </div>
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
-                      <span>批量导入会自动生成联系人姓名，格式为“公司名 + 业务负责人”。</span>
+                      <span>批量导入会自动生成联系人姓名，格式为“公司名 + 采购负责人”。</span>
                       <Button onClick={() => void handleBatchAddToCRM()} disabled={selectedCompanyKeys.length === 0 || batchImporting || loading}>
                         {batchImporting ? "批量加入中..." : "批量加入 CRM"}
                       </Button>
@@ -414,7 +462,7 @@ export default function AISearchPage() {
                   </div>
                 ) : null}
                 {result.external_companies.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-8 text-sm text-slate-500">当前没有生成外部企业候选。</div>
+                  <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-8 text-sm text-slate-500">当前没有生成外部客户候选，可尝试改成拉美标签厂、中东代理商、欧洲包装厂、广告喷绘或打样需求等关键词。</div>
                 ) : (
                   result.external_companies.map((company) => {
                     const companyKey = getCompanyKey(company);
@@ -461,6 +509,12 @@ export default function AISearchPage() {
                             查看公司管理
                           </Button>
                         </Link>
+                        <Button size="sm" variant="outline" onClick={() => void handleQuickImport(company, "dealer")} disabled={isImporting || loading}>
+                          标记代理商
+                        </Button>
+                        <Button size="sm" variant="secondary" onClick={() => void handleQuickImport(company, "sample")} disabled={isImporting || loading}>
+                          标记重点打样
+                        </Button>
                       </div>
                     </div>
                     );
@@ -476,7 +530,7 @@ export default function AISearchPage() {
                 </CardHeader>
                 <CardContent className="space-y-3">
                   {result.crm_results.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-8 text-sm text-slate-500">当前 CRM 中没有匹配到线索。</div>
+                    <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-8 text-sm text-slate-500">当前 CRM 中没有匹配到印刷设备或耗材相关线索。</div>
                   ) : (
                     result.crm_results.map((item) => (
                       <div key={item.lead_id} className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
@@ -506,7 +560,7 @@ export default function AISearchPage() {
                 </CardHeader>
                 <CardContent className="space-y-3">
                   {result.knowledge_results.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-8 text-sm text-slate-500">当前知识库没有命中内容。</div>
+                    <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-8 text-sm text-slate-500">当前知识库没有命中产品手册、应用案例或行业资料。</div>
                   ) : (
                     result.knowledge_results.map((item) => (
                       <div key={item.id} className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
@@ -561,7 +615,7 @@ export default function AISearchPage() {
           <CardContent className="py-12 text-center">
             <div className="text-lg font-semibold text-slate-900">准备开始搜索</div>
             <div className="mt-2 text-sm text-slate-500">
-              输入目标客户画像、行业或需求场景后，系统会同时模拟搜索全网企业，并结合内部 CRM 与知识库返回结果。
+              输入目标客户画像、区域、设备需求或应用场景后，系统会同时搜索公开线索库中的全球印刷企业，并结合内部 CRM 与知识库返回结果。
             </div>
           </CardContent>
         </Card>
@@ -571,7 +625,7 @@ export default function AISearchPage() {
         open={Boolean(selectedCompany)}
         onClose={() => setSelectedCompany(null)}
         title={selectedCompany ? `导入 ${selectedCompany.name}` : "加入 CRM"}
-        description="系统会自动创建或复用公司、联系人和线索。你可以在导入前自定义线索名称、负责人和联系人信息。"
+        description="系统会自动创建或复用公司、联系人和线索。你可以在导入前自定义线索名称、负责人以及采购/设备联系人信息。"
       >
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
@@ -579,7 +633,7 @@ export default function AISearchPage() {
             <Input
               value={importForm.lead_name}
               onChange={(event) => setImportForm((prev) => ({ ...prev, lead_name: event.target.value }))}
-              placeholder="请输入线索名称"
+              placeholder="例如：包装线设备升级项目"
             />
           </div>
           <div className="space-y-2">
@@ -587,7 +641,7 @@ export default function AISearchPage() {
             <Input
               value={importForm.owner_name}
               onChange={(event) => setImportForm((prev) => ({ ...prev, owner_name: event.target.value }))}
-              placeholder="例如：华东区销售负责人"
+              placeholder="例如：海外销售负责人"
             />
           </div>
           <div className="space-y-2">
@@ -595,7 +649,7 @@ export default function AISearchPage() {
             <Input
               value={importForm.contact_name}
               onChange={(event) => setImportForm((prev) => ({ ...prev, contact_name: event.target.value }))}
-              placeholder="默认自动生成联系人"
+              placeholder="默认自动生成采购负责人"
             />
           </div>
           <div className="space-y-2">
@@ -603,7 +657,7 @@ export default function AISearchPage() {
             <Input
               value={importForm.contact_position}
               onChange={(event) => setImportForm((prev) => ({ ...prev, contact_position: event.target.value }))}
-              placeholder="例如：销售负责人"
+              placeholder="例如：采购经理 / 设备经理"
             />
           </div>
           <div className="space-y-2">
@@ -624,7 +678,7 @@ export default function AISearchPage() {
           </div>
         </div>
         <div className="mt-6 rounded-2xl border border-slate-100 bg-slate-50 p-4 text-sm text-slate-600">
-          公司会按官网或名称去重，联系人会按公司内的邮箱、电话或姓名复用，线索会按公司 + 线索名称或来源复用。
+          公司会按官网或名称去重，联系人会按公司内的邮箱、电话或姓名复用，线索会按公司 + 设备需求名称或来源复用。
         </div>
         <div className="mt-6 flex justify-end gap-3">
           <Button variant="outline" onClick={() => setSelectedCompany(null)}>

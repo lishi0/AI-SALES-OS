@@ -56,6 +56,11 @@ export type Company = {
   name: string;
   industry: string;
   size: string;
+  customer_type: string;
+  application_scenario: string;
+  target_market: string;
+  equipment_interest: string;
+  consumables_interest: string;
   website: string;
   address: string;
   research_summary: string;
@@ -70,6 +75,9 @@ export type Contact = {
   email: string;
   phone: string;
   position: string;
+  decision_role: string;
+  responsibility_area: string;
+  preferred_language: string;
   company_id: number | null;
   created_at: string;
   updated_at: string;
@@ -82,6 +90,26 @@ export type Lead = {
   phone: string;
   source: string;
   status: string;
+  customer_type: string;
+  application_scenario: string;
+  interested_equipment: string;
+  interested_consumables: string;
+  target_market: string;
+  purchase_cycle: string;
+  sample_required: boolean;
+  follow_stage: string;
+  competitor_brand: string;
+  expected_close_date: string;
+  deal_probability: number;
+  expected_order_amount: number;
+  next_action: string;
+  next_follow_up_at: string;
+  follow_up_task_status: string;
+  last_follow_up_at: string;
+  last_follow_up_note: string;
+  task_history: Array<Record<string, unknown>>;
+  sample_records: Array<Record<string, unknown>>;
+  quote_records: Array<Record<string, unknown>>;
   owner_id?: string | null;
   owner_name: string;
   score: number;
@@ -477,6 +505,10 @@ export const api = {
     contact_email?: string;
     contact_phone?: string;
     contact_position?: string;
+    customer_type_override?: string;
+    sample_required_override?: boolean | null;
+    follow_stage_override?: string;
+    purchase_cycle_override?: string;
   }) => apiPost<AISearchAddToCRMResponse>("/api/v1/ai-search/add-to-crm", payload),
   batchAddAISearchResultsToCRM: (payload: {
     items: Array<{
@@ -495,6 +527,10 @@ export const api = {
       contact_email?: string;
       contact_phone?: string;
       contact_position?: string;
+      customer_type_override?: string;
+      sample_required_override?: boolean | null;
+      follow_stage_override?: string;
+      purchase_cycle_override?: string;
     }>;
   }) => apiPost<BatchOperationResponse>("/api/v1/ai-search/add-to-crm-batch", payload),
 
