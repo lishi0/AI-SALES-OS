@@ -5,7 +5,13 @@ import { useEffect, useMemo, useState } from "react";
 
 import { PageHeader } from "@/components/common";
 import { Alert, Badge, Button, Card, CardContent, CardHeader, CardTitle, Checkbox, Dialog, Input, Label } from "@/components/ui";
-import { api, type AISearchAddToCRMResponse, type AISearchExternalCompany, type AISearchResponse } from "@/lib/api";
+import {
+  api,
+  type AISearchAddToCRMResponse,
+  type AISearchExternalCompany,
+  type AISearchResponse,
+  type AISearchVerificationResponse
+} from "@/lib/api";
 import { normalizeText } from "@/lib/utils";
 import { extractErrorMessage } from "@/lib/utils";
 
@@ -36,6 +42,8 @@ export default function AISearchPage() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AISearchResponse | null>(null);
   const [importingKey, setImportingKey] = useState<string | null>(null);
+  const [verifyingKey, setVerifyingKey] = useState<string | null>(null);
+  const [verificationResults, setVerificationResults] = useState<Record<string, AISearchVerificationResponse>>({});
   const [importFeedback, setImportFeedback] = useState<{
     tone: "success" | "danger";
     message: string;
@@ -108,10 +116,31 @@ export default function AISearchPage() {
         external_limit: 6,
       });
       setResult(response.data);
+      setVerificationResults({});
     } catch (searchError) {
       setError(extractErrorMessage(searchError));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleVerifyCompany(company: AISearchExternalCompany) {
+    const companyKey = getCompanyKey(company);
+    setVerifyingKey(companyKey);
+    setError(null);
+    try {
+      const response = await api.verifyAISearchCompany({
+        company,
+        query: result?.query ?? query
+      });
+      setVerificationResults((prev) => ({
+        ...prev,
+        [companyKey]: response.data
+      }));
+    } catch (verifyError) {
+      setError(extractErrorMessage(verifyError));
+    } finally {
+      setVerifyingKey(null);
     }
   }
 
@@ -133,6 +162,9 @@ export default function AISearchPage() {
         why_matched: company.why_matched,
         signals: company.signals,
         source_label: company.source_label,
+        source_url: company.source_url,
+        verified_at: company.verified_at,
+        social_links: company.social_links,
         lead_name: importForm.lead_name,
         owner_name: importForm.owner_name,
         contact_name: importForm.contact_name,
@@ -175,6 +207,9 @@ export default function AISearchPage() {
         why_matched: company.why_matched,
         signals: company.signals,
         source_label: company.source_label,
+        source_url: company.source_url,
+        verified_at: company.verified_at,
+        social_links: company.social_links,
         lead_name: mode === "dealer" ? `渠道合作 ${company.name}` : `重点打样 ${company.name}`,
         owner_name: "",
         contact_name: `${company.name} 采购负责人`,
@@ -247,6 +282,9 @@ export default function AISearchPage() {
           why_matched: company.why_matched,
           signals: company.signals,
           source_label: company.source_label,
+          source_url: company.source_url,
+          verified_at: company.verified_at,
+          social_links: company.social_links,
           lead_name: prefix ? `${prefix} ${company.name}` : company.name,
           owner_name: ownerName,
           contact_name: `${company.name} 采购负责人`,
@@ -467,6 +505,8 @@ export default function AISearchPage() {
                   result.external_companies.map((company) => {
                     const companyKey = getCompanyKey(company);
                     const isImporting = importingKey === companyKey;
+                    const isVerifying = verifyingKey === companyKey;
+                    const verification = verificationResults[companyKey];
 
                     return (
                     <div key={`${company.name}-${company.website}`} className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
@@ -494,9 +534,75 @@ export default function AISearchPage() {
                       </div>
                       <div className="mt-3 text-xs text-slate-500">匹配原因：{company.why_matched.join("；")}</div>
                       <div className="mt-3 text-xs text-sky-700">
-                        官网：{company.website || "暂未识别"} · 来源：{company.source_label}
+                        官网：
+                        {company.website ? (
+                          <a
+                            href={company.website}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-medium underline decoration-sky-300 underline-offset-4 hover:text-sky-900"
+                          >
+                            {company.website}
+                          </a>
+                        ) : (
+                          "暂未识别"
+                        )}
+                        {" · "}来源：{company.source_label}
+                        {company.verified_at ? ` · 核验：${company.verified_at}` : ""}
                       </div>
+                      {Object.keys(company.social_links ?? {}).length > 0 ? (
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                          <span>社媒：</span>
+                          {Object.entries(company.social_links).map(([platform, url]) => (
+                            <a
+                              key={`${platform}-${url}`}
+                              href={url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="rounded-full border border-sky-200 bg-sky-50 px-2 py-1 font-medium text-sky-700 hover:border-sky-300 hover:bg-sky-100"
+                            >
+                              {platform}
+                            </a>
+                          ))}
+                        </div>
+                      ) : null}
+                      {company.source_url ? (
+                        <a
+                          href={company.source_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-2 block text-xs font-medium text-sky-700 underline decoration-sky-300 underline-offset-4 hover:text-sky-900"
+                        >
+                          查看公开来源
+                        </a>
+                      ) : null}
+                      {verification ? (
+                        <div className="mt-3 rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-xs leading-5 text-emerald-950">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Badge tone={verification.status === "verified" ? "success" : verification.status === "rejected" ? "danger" : "warning"}>
+                              AI 背调 {verification.verification_score} 分
+                            </Badge>
+                            <Badge>{verification.used_ai ? "LLM 复核" : "规则复核"}</Badge>
+                            <span>{verification.summary}</span>
+                          </div>
+                          {verification.evidence.length > 0 ? (
+                            <div className="mt-2 text-emerald-900">证据：{verification.evidence.slice(0, 4).join("；")}</div>
+                          ) : null}
+                          {verification.risks.length > 0 ? (
+                            <div className="mt-2 text-amber-800">风险：{verification.risks.slice(0, 3).join("；")}</div>
+                          ) : null}
+                          <div className="mt-2 font-medium">{verification.recommended_action}</div>
+                        </div>
+                      ) : null}
                       <div className="mt-4 flex flex-wrap gap-3">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => void handleVerifyCompany(company)}
+                          disabled={isVerifying || isImporting || loading}
+                        >
+                          {isVerifying ? "背调中..." : "AI 背调"}
+                        </Button>
                         <Button
                           size="sm"
                           onClick={() => openImportDialog(company)}

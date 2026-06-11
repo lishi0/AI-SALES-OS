@@ -64,7 +64,13 @@ export type Company = {
   website: string;
   address: string;
   research_summary: string;
-  research_result: Record<string, unknown>;
+  research_result: Record<string, unknown> & {
+    public_profile?: {
+      source_url?: string;
+      verified_at?: string;
+      social_links?: Record<string, string>;
+    };
+  };
   created_at: string;
   updated_at: string;
 };
@@ -257,6 +263,9 @@ export type AISearchExternalCompany = {
   why_matched: string[];
   signals: string[];
   source_label: string;
+  source_url: string;
+  verified_at: string;
+  social_links: Record<string, string>;
 };
 
 export type AISearchKnowledgeHit = {
@@ -303,6 +312,19 @@ export type AISearchAddToCRMResponse = {
   source: string;
   detail_path: string;
   message: string;
+};
+
+export type AISearchVerificationResponse = {
+  company: AISearchExternalCompany;
+  verification_score: number;
+  status: string;
+  summary: string;
+  evidence: string[];
+  risks: string[];
+  recommended_action: string;
+  can_add_to_crm: boolean;
+  used_ai: boolean;
+  verifier: string;
 };
 
 function buildQuery(query?: Record<string, QueryValue>): string {
@@ -489,6 +511,9 @@ export const api = {
   searchAI: (payload: { query: string; crm_limit?: number; knowledge_limit?: number; external_limit?: number }) =>
     apiPost<AISearchResponse>("/api/v1/ai-search/query", payload),
 
+  verifyAISearchCompany: (payload: { company: AISearchExternalCompany; query?: string }) =>
+    apiPost<AISearchVerificationResponse>("/api/v1/ai-search/verify", payload),
+
   addAISearchResultToCRM: (payload: {
     name: string;
     website?: string;
@@ -499,6 +524,9 @@ export const api = {
     why_matched?: string[];
     signals?: string[];
     source_label?: string;
+    source_url?: string;
+    verified_at?: string;
+    social_links?: Record<string, string>;
     lead_name?: string;
     owner_name?: string;
     contact_name?: string;
@@ -521,6 +549,9 @@ export const api = {
       why_matched?: string[];
       signals?: string[];
       source_label?: string;
+      source_url?: string;
+      verified_at?: string;
+      social_links?: Record<string, string>;
       lead_name?: string;
       owner_name?: string;
       contact_name?: string;

@@ -15,6 +15,8 @@ from schemas.ai_search import (
     AISearchBatchAddToCRMRequest,
     AISearchRequest,
     AISearchResponse,
+    AISearchVerificationResponse,
+    AISearchVerifyRequest,
 )
 from schemas.common import BatchOperationResponse, ResponseModel
 from services import AISearchService, CustomerSearchService, KnowledgeService, LeadService
@@ -52,6 +54,15 @@ async def run_ai_search(
     service: Annotated[AISearchService, Depends(get_ai_search_service)],
 ) -> ResponseModel[AISearchResponse]:
     result = await service.query(payload)
+    return ResponseModel.ok(result)
+
+
+@router.post("/verify", response_model=ResponseModel[AISearchVerificationResponse])
+async def verify_ai_search_result(
+    payload: AISearchVerifyRequest,
+    service: Annotated[AISearchService, Depends(get_ai_search_service)],
+) -> ResponseModel[AISearchVerificationResponse]:
+    result = await service.verify_external_company(payload.company, query=payload.query)
     return ResponseModel.ok(result)
 
 

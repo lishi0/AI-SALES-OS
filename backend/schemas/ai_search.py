@@ -23,6 +23,9 @@ class AISearchExternalCompany(BaseModel):
     why_matched: list[str] = Field(default_factory=list)
     signals: list[str] = Field(default_factory=list)
     source_label: str = Field(default="mock-web", description="外部来源标记")
+    source_url: str = Field(default="", description="公开来源链接")
+    verified_at: str = Field(default="", description="来源核验日期")
+    social_links: dict[str, str] = Field(default_factory=dict, description="企业公开社交媒体链接")
 
 
 class AISearchKnowledgeHit(BaseModel):
@@ -66,6 +69,9 @@ class AISearchAddToCRMRequest(BaseModel):
     why_matched: list[str] = Field(default_factory=list, description="匹配原因")
     signals: list[str] = Field(default_factory=list, description="公开信号")
     source_label: str = Field(default="mock-web", max_length=100, description="来源标记")
+    source_url: str = Field(default="", max_length=500, description="公开来源链接")
+    verified_at: str = Field(default="", max_length=50, description="来源核验日期")
+    social_links: dict[str, str] = Field(default_factory=dict, description="企业公开社交媒体链接")
     lead_name: str = Field(default="", max_length=255, description="要创建的线索名称")
     owner_name: str = Field(default="", max_length=255, description="线索负责人")
     contact_name: str = Field(default="", max_length=255, description="联系人姓名")
@@ -95,3 +101,21 @@ class AISearchAddToCRMResponse(BaseModel):
 
 class AISearchBatchAddToCRMRequest(BaseModel):
     items: list[AISearchAddToCRMRequest] = Field(min_length=1, description="批量加入 CRM 的企业列表")
+
+
+class AISearchVerifyRequest(BaseModel):
+    company: AISearchExternalCompany = Field(description="待背调的企业候选")
+    query: str = Field(default="", max_length=500, description="原始搜索意图")
+
+
+class AISearchVerificationResponse(BaseModel):
+    company: AISearchExternalCompany
+    verification_score: int = Field(default=0, ge=0, le=100, description="背调可信度评分")
+    status: str = Field(default="needs_review", description="verified / needs_review / rejected")
+    summary: str = ""
+    evidence: list[str] = Field(default_factory=list)
+    risks: list[str] = Field(default_factory=list)
+    recommended_action: str = ""
+    can_add_to_crm: bool = False
+    used_ai: bool = False
+    verifier: str = "heuristic"

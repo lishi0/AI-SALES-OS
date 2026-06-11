@@ -43,6 +43,14 @@ function buildBatchSummary(action: string, result: BatchOperationResponse) {
   return `${action}完成：成功 ${result.success_count} 条，失败 ${result.failure_count} 条。${suffix}`.trim();
 }
 
+function getCompanyPublicProfile(company: Company) {
+  return company.research_result?.public_profile ?? {};
+}
+
+function getCompanySocialLinks(company: Company) {
+  return getCompanyPublicProfile(company).social_links ?? {};
+}
+
 export default function CompaniesPage() {
   const searchParams = useSearchParams();
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -320,7 +328,45 @@ export default function CompaniesPage() {
                     <div className="mt-1 text-xs text-slate-500">{company.consumables_interest || "未设置耗材兴趣"}</div>
                   </TableCell>
                   <TableCell>
-                    <div>{company.website || "-"}</div>
+                    <div>
+                      {company.website ? (
+                        <a
+                          href={company.website}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-medium text-sky-700 underline decoration-sky-300 underline-offset-4 hover:text-sky-900"
+                        >
+                          {company.website}
+                        </a>
+                      ) : (
+                        "-"
+                      )}
+                    </div>
+                    {getCompanyPublicProfile(company).source_url ? (
+                      <a
+                        href={getCompanyPublicProfile(company).source_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-1 block text-xs font-medium text-sky-700 underline decoration-sky-300 underline-offset-4 hover:text-sky-900"
+                      >
+                        公开来源{getCompanyPublicProfile(company).verified_at ? ` · ${getCompanyPublicProfile(company).verified_at}` : ""}
+                      </a>
+                    ) : null}
+                    {Object.keys(getCompanySocialLinks(company)).length > 0 ? (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {Object.entries(getCompanySocialLinks(company)).map(([platform, url]) => (
+                          <a
+                            key={`${company.id}-${platform}`}
+                            href={url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700 hover:border-sky-300 hover:bg-sky-100"
+                          >
+                            {platform}
+                          </a>
+                        ))}
+                      </div>
+                    ) : null}
                     <div className="mt-1 text-xs text-slate-500">{company.address || "-"}</div>
                   </TableCell>
                   <TableCell>

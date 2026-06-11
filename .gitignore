@@ -6,3 +6,4 @@ frontend/node_modules/
 .next/
 dist/
 build/
+backend/data/knowledge/

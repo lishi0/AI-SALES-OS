@@ -1,240 +1,156 @@
 [
   {
-    "name": "Global Flex Packaging Buyers Co.",
-    "website": "https://www.global-flex-buyers.example",
-    "location": "土耳其伊斯坦布尔",
-    "industry": "包装印刷",
-    "company_size": "200-500",
-    "summary": "主营软包装和短版彩盒采购，公开资料显示持续寻找数码印刷设备和配套墨水供应商。",
+    "name": "ePac Flexible Packaging",
+    "website": "https://epacflexibles.com/",
+    "location": "United States / global locations",
+    "industry": "柔性包装 / 数字印刷",
+    "company_size": "global network",
+    "summary": "ePac 是一家技术驱动的定制柔性包装公司，官网展示 stand-up pouches、lay flat pouches、rollstock、connected packaging 等产品，并强调数字印刷、低起订量、快速交付和可持续包装选项。",
     "signals": [
-      "buyer list mentions flexible packaging procurement",
-      "官网展示包装打样和小批量快返能力",
-      "公开询盘偏向数码化换单生产"
+      "官网称其提供高质量 standup pouches、lay flat pouches、rollstock 与 connected packaging solutions",
+      "官网 FAQ 提到使用 wide-web digital printing，并说明 HP Indigo 20000 印刷幅面",
+      "公开页面显示其服务食品、咖啡、零食、保健品等多个消费品包装市场"
     ],
-    "source_label": "customs-sample"
+    "source_label": "official-website",
+    "source_url": "https://epacflexibles.com/",
+    "verified_at": "2026-06-10",
+    "social_links": {
+      "Facebook": "https://www.facebook.com/ePacFlexiblePackaging/",
+      "LinkedIn": "https://www.linkedin.com/company/epac-flexible-packaging/"
+    }
   },
   {
-    "name": "SEA Label Import Network",
-    "website": "https://www.sea-label-import.example",
-    "location": "越南胡志明市",
-    "industry": "标签印刷",
-    "company_size": "100-200",
-    "summary": "覆盖饮料和日化标签订单，公开目录显示存在标签设备升级和材料持续补货需求。",
+    "name": "Packsize International LLC",
+    "website": "https://www.packsize.com/",
+    "location": "Salt Lake City, Utah, United States / international operations",
+    "industry": "按需包装 / 包装自动化",
+    "company_size": "international",
+    "summary": "Packsize 官网定位为 right-sized automated packaging partner，提供包装自动化、可持续包装、定制包装设计、on-box printing、PackNet software 以及 Ready to Form / Ready to Box / Ready to Ship 等产品体系。",
     "signals": [
-      "directory shows label converter buyers",
-      "mentions procurement for roll label materials",
-      "supports export production"
+      "官网称其设计自动化包装方案以减少浪费、简化运营并保持履约流转",
+      "官网列出 Packaging Automation、Sustainable Packaging、Custom Packaging Design、On-Box Printing 等方案",
+      "官网展示 Ready to Form、Ready to Box、Ready to Ship 与 PackNet Software Platform 产品线"
     ],
-    "source_label": "directory-sample"
+    "source_label": "official-website",
+    "source_url": "https://www.packsize.com/",
+    "verified_at": "2026-06-10",
+    "social_links": {
+      "LinkedIn": "https://www.linkedin.com/company/packsize/",
+      "YouTube": "https://www.youtube.com/c/Packsize"
+    }
   },
   {
-    "name": "Euro Sign Expo Exhibitor Group",
-    "website": "https://www.euro-sign-exhibitor.example",
-    "location": "西班牙瓦伦西亚",
-    "industry": "广告喷绘",
-    "company_size": "50-100",
-    "summary": "来自展会参展商整理名单，主营户外标识和商业展示，适合跟进大幅面与 UV 设备。",
+    "name": "Topflight Corporation",
+    "website": "https://topflight.com/",
+    "location": "Glen Rock, Pennsylvania, United States",
+    "industry": "标签印刷 / 特种转换",
+    "company_size": "private manufacturer",
+    "summary": "Topflight Corporation 官网显示其位于 Glen Rock, PA，长期提供 printing、die-cutting、specialty converting、NFC/RFID chipped labels、brand security 等能力，并服务医疗、可再生能源、汽车、健康美容和严苛环境标签场景。",
     "signals": [
-      "exhibitor profile includes wide format printing",
-      "官网展示商场和展会项目",
-      "对色彩稳定和速度敏感"
+      "官网列出 Printing、Converting、Engineering Services、NFC/RFID Chipped Labels、Brand Security 等核心能力",
+      "官网称其为 ISO 9001 和 ISO 13485 认证的私营公司，生产 labels、conductive parts 与 die-cut components",
+      "官网描述其拥有 advanced digital printing 与多种传统印刷选项"
     ],
-    "source_label": "exhibition-sample"
+    "source_label": "official-website",
+    "source_url": "https://topflight.com/",
+    "verified_at": "2026-06-10",
+    "social_links": {
+      "LinkedIn": "https://www.linkedin.com/company/topflight-corporation"
+    }
   },
   {
-    "name": "LATAM Carton Trade Buyer",
-    "website": "https://www.latam-carton-buyer.example",
-    "location": "墨西哥瓜达拉哈拉",
-    "industry": "瓦楞包装",
-    "company_size": "500-1000",
-    "summary": "公开贸易线索显示其持续采购纸箱印刷相关设备和耗材，适合列为高价值包装客户。",
+    "name": "Advanced Labelworx, Inc.",
+    "website": "https://advancedlabelworx.com/",
+    "location": "Oak Ridge, Tennessee and Anderson, South Carolina, United States",
+    "industry": "工业标签 / 定制标签解决方案",
+    "company_size": "multi-location manufacturer",
+    "summary": "Advanced Labelworx 官网展示其为汽车、电子、医疗器械、化工、OEM 等行业提供定制标签、UL/cUL/CSA 合规标签、耐久标签、覆膜标签、热转印标签、图形面板等产品，并使用柔印、数字、热转印和丝网印刷方法。",
     "signals": [
-      "trade record shows corrugated packaging export orders",
-      "procurement note highlights fast changeover need",
-      "有多工厂交付能力"
+      "官网列出 automotive、electrical controls、medical device、chemical、OEM 等服务行业",
+      "官网产品目录包含 durable product labels、UL certified labels、thermal transfer labels、graphic overlays 等",
+      "官网说明 ALI 使用 flexographic、digital、thermal imprinting 或 screen print methods"
     ],
-    "source_label": "customs-sample"
+    "source_label": "official-website",
+    "source_url": "https://advancedlabelworx.com/",
+    "verified_at": "2026-06-10",
+    "social_links": {}
   },
   {
-    "name": "MEA Print Dealer Alliance",
-    "website": "https://www.mea-print-dealer.example",
-    "location": "阿联酋迪拜",
-    "industry": "设备代理/经销",
-    "company_size": "100-200",
-    "summary": "行业公开目录中的区域代理商，覆盖中东和非洲多国打印设备与耗材分销。",
+    "name": "Multi-Color Corporation",
+    "website": "https://www.mcclabel.com/en",
+    "location": "Global",
+    "industry": "标签解决方案 / 品牌包装",
+    "company_size": "global label supplier",
+    "summary": "Multi-Color Corporation 官网强调标签在消费品购买过程中的作用，提供 label solutions，覆盖 automotive & chemicals、beverage、food & dairy、healthcare、home care、personal care & beauty、wine & spirits 等市场。",
     "signals": [
-      "dealer directory entry",
-      "offers installation and spare parts support",
-      "同时经营设备与耗材"
+      "官网首页强调 labels play a powerful role in the consumer buying process",
+      "官网列出 Beverage、Food & Dairy、Healthcare、Personal Care & Beauty、Wine & Spirits 等市场",
+      "官网提供 Label Solutions、Print Technologies、Plant Locations 等入口"
     ],
-    "source_label": "directory-sample"
+    "source_label": "official-website",
+    "source_url": "https://www.mcclabel.com/en",
+    "verified_at": "2026-06-10",
+    "social_links": {
+      "LinkedIn": "https://www.linkedin.com/company/multi-color-corporation/"
+    }
   },
   {
-    "name": "Brazil Beverage Label Partners",
-    "website": "https://www.brazil-beverage-label.example",
-    "location": "巴西圣保罗",
-    "industry": "标签印刷",
-    "company_size": "200-500",
-    "summary": "服务饮料和快消品牌标签订单，公开资料显示存在卷对卷标签机升级和耗材稳定补货需求。",
+    "name": "CCL Industries",
+    "website": "https://www.cclind.com/",
+    "location": "Toronto, Canada and Framingham, Massachusetts, United States / global",
+    "industry": "特种包装 / 标签 / 薄膜",
+    "company_size": "approximately 26,000 employees; 214 manufacturing facilities",
+    "summary": "CCL Industries 官网称其为全球特种包装先行者和世界最大的标签公司，业务覆盖 CCL、Avery、Checkpoint、Innovia 等板块，服务家庭与个人护理、食品饮料、医疗与特种、汽车电子耐用品和消费市场。",
     "signals": [
-      "展会名录标注其关注高速标签数码机",
-      "官网展示饮料标签和物流标签案例",
-      "公开采购信息提到墨水与不干胶材料补货"
+      "官网称 CCL 是 largest label company in the world",
+      "官网列出 CCL、Avery、Checkpoint、Innovia 四个报告分部",
+      "官网披露约 26,000 名员工、214 个制造设施，覆盖北美、南美、欧洲、亚洲、澳大利亚和非洲"
     ],
-    "source_label": "exhibition-sample"
+    "source_label": "official-website",
+    "source_url": "https://www.cclind.com/",
+    "verified_at": "2026-06-10",
+    "social_links": {}
   },
   {
-    "name": "Poland Carton Print Hub",
-    "website": "https://www.poland-carton-print.example",
-    "location": "波兰波兹南",
-    "industry": "瓦楞包装",
-    "company_size": "500-1000",
-    "summary": "主营纸箱和彩盒印刷，公开询盘显示正在寻找更高效率的包装数码印刷设备和配套墨水方案。",
+    "name": "Resource Label Group",
+    "website": "https://www.resourcelabel.com/",
+    "location": "North America",
+    "industry": "标签印刷 / 包装装饰",
+    "company_size": "multi-location label group",
+    "summary": "Resource Label Group 官网定位为 full-service label solution provider，提供压敏标签、收缩套标、RFID/智能标签、扩展内容标签、柔性包装、可持续标签解决方案，并服务食品饮料、葡萄酒烈酒、健康美容、家居护理、工业和制药等市场。",
     "signals": [
-      "贸易线索提到纸箱快换单生产需求",
-      "官网展示瓦楞包装和彩盒打样能力",
-      "持续评估包装印刷设备升级方案"
+      "官网首页称其帮助品牌通过 best-in-class label printing 与 packaging decoration 让产品脱颖而出",
+      "官网列出 pressure sensitive labels、shrink sleeves、RFID/smart labels、flexible packaging 等解决方案",
+      "官网展示 Food & Beverage、Pharmaceuticals、Health & Beauty、Home Care、Industrial 等市场"
     ],
-    "source_label": "customs-sample"
+    "source_label": "official-website",
+    "source_url": "https://www.resourcelabel.com/",
+    "verified_at": "2026-06-10",
+    "social_links": {
+      "LinkedIn": "https://www.linkedin.com/company/resource-label-group",
+      "YouTube": "https://www.youtube.com/@resourcelabelgroup",
+      "X": "https://x.com/Resource_Label"
+    }
   },
   {
-    "name": "Thailand Sign Graphics Group",
-    "website": "https://www.thailand-sign-graphics.example",
-    "location": "泰国曼谷",
-    "industry": "广告喷绘",
-    "company_size": "100-200",
-    "summary": "面向商场连锁和会展活动提供喷绘制作服务，存在大幅面设备和喷绘材料持续补货需求。",
+    "name": "RRD",
+    "website": "https://www.rrd.com/",
+    "location": "Chicago, Illinois, United States / global",
+    "industry": "商业印刷 / 包装 / 营销与业务通信",
+    "company_size": "global provider",
+    "summary": "RRD 官网定位为全球营销、包装、印刷和供应链解决方案提供商，业务覆盖 commercial print、packaging、labels、direct mail、creative services、digital print、logistics 等能力，适合作为大型综合印刷与包装方案目标客户。",
     "signals": [
-      "行业目录显示其具备户外广告制作能力",
-      "官网展示灯箱布和车贴项目案例",
-      "公开资料提到对交付速度和色彩稳定性敏感"
+      "官网称 RRD provides marketing, packaging, print, and supply chain solutions",
+      "官网能力入口覆盖 Commercial Print、Packaging、Labels、Digital Print、Direct Mail 与 Logistics",
+      "官网展示其服务企业级客户的营销、业务通信和供应链场景"
     ],
-    "source_label": "directory-sample"
-  },
-  {
-    "name": "Turkey Textile Transfer Studio",
-    "website": "https://www.turkey-textile-transfer.example",
-    "location": "土耳其布尔萨",
-    "industry": "纺织印花",
-    "company_size": "50-100",
-    "summary": "服务运动服和家纺订单，公开资料显示持续测试热转印设备、纺织墨水和柔性打样流程。",
-    "signals": [
-      "展会资料中提到数码印花样布展示",
-      "官网突出小批量定制和快速打样",
-      "公开询盘包含转印纸和纺织墨水关键词"
-    ],
-    "source_label": "exhibition-sample"
-  },
-  {
-    "name": "Kenya Print Distribution Center",
-    "website": "https://www.kenya-print-distribution.example",
-    "location": "肯尼亚内罗毕",
-    "industry": "设备代理/经销",
-    "company_size": "100-200",
-    "summary": "覆盖东非多国的打印设备渠道销售与备件服务，适合跟进区域代理合作与耗材补货。",
-    "signals": [
-      "渠道目录显示其覆盖多国经销网络",
-      "官网提供安装培训和售后备件支持",
-      "公开资料表明其同时经营设备与墨水耗材"
-    ],
-    "source_label": "directory-sample"
-  },
-  {
-    "name": "Chile Packaging Proofing Lab",
-    "website": "https://www.chile-packaging-proofing.example",
-    "location": "智利圣地亚哥",
-    "industry": "包装印刷",
-    "company_size": "50-100",
-    "summary": "主打食品包装打样和小批量快返，公开信号显示对样机测试、环保墨水和包装短单生产有明确兴趣。",
-    "signals": [
-      "贸易线索提到需要短版包装设备",
-      "官网强调食品包装打样与快速确认流程",
-      "公开资料出现 eco ink 和 proofing 关键词"
-    ],
-    "source_label": "customs-sample"
-  },
-  {
-    "name": "Colombia Label Converter Alliance",
-    "website": "https://www.colombia-label-converter.example",
-    "location": "哥伦比亚麦德林",
-    "industry": "标签印刷",
-    "company_size": "100-200",
-    "summary": "服务食品和医药标签订单，公开信号显示正在寻找稳定的标签机、不干胶材料和配套墨水供应。",
-    "signals": [
-      "行业目录显示其覆盖食品与医药标签项目",
-      "官网强调持续补货标签材料和墨水",
-      "公开资料出现 roll label 与 pharma packaging 关键词"
-    ],
-    "source_label": "directory-sample"
-  },
-  {
-    "name": "Saudi Print Channel Hub",
-    "website": "https://www.saudi-print-channel.example",
-    "location": "沙特利雅得",
-    "industry": "设备代理/经销",
-    "company_size": "200-500",
-    "summary": "覆盖沙特和海湾市场的打印设备渠道销售与售后服务，适合跟进区域总代合作和备件补货。",
-    "signals": [
-      "渠道目录显示其提供设备交付和售后培训",
-      "官网覆盖喷绘设备与工业打印机产品线",
-      "公开资料提到持续采购备件和墨水耗材"
-    ],
-    "source_label": "directory-sample"
-  },
-  {
-    "name": "Italy Luxury Packaging House",
-    "website": "https://www.italy-luxury-packaging.example",
-    "location": "意大利米兰",
-    "industry": "包装印刷",
-    "company_size": "200-500",
-    "summary": "面向化妆品和奢侈品礼盒订单，公开资料显示关注高品质短版包装设备、数码打样和特种墨水方案。",
-    "signals": [
-      "展会资料出现 luxury packaging 和 proofing 关键词",
-      "官网展示高端礼盒和彩盒短版项目",
-      "公开询盘提到数字化打样和色彩一致性需求"
-    ],
-    "source_label": "exhibition-sample"
-  },
-  {
-    "name": "Spain Corrugated Export Mill",
-    "website": "https://www.spain-corrugated-export.example",
-    "location": "西班牙瓦伦西亚",
-    "industry": "瓦楞包装",
-    "company_size": "500-1000",
-    "summary": "主营出口纸箱和彩盒订单，存在高速换单生产、包装数码设备升级和海外交付场景。",
-    "signals": [
-      "贸易记录提到出口纸箱和彩盒大单",
-      "官网展示瓦楞包装和快返打样能力",
-      "公开资料强调高效率换单与交付稳定性"
-    ],
-    "source_label": "customs-sample"
-  },
-  {
-    "name": "UAE Sign Equipment Distributor",
-    "website": "https://www.uae-sign-distributor.example",
-    "location": "阿联酋沙迦",
-    "industry": "设备代理/经销",
-    "company_size": "100-200",
-    "summary": "服务中东广告喷绘与展示制作客户，公开资料显示持续补货喷绘设备备件、墨水和展示材料。",
-    "signals": [
-      "目录资料显示其面向广告制作公司分销设备",
-      "官网提供安装调试、备件和耗材支持",
-      "公开资料提到 sign display 与 wide format 关键词"
-    ],
-    "source_label": "directory-sample"
-  },
-  {
-    "name": "Peru Flexible Packaging Buyer",
-    "website": "https://www.peru-flex-packaging.example",
-    "location": "秘鲁利马",
-    "industry": "包装印刷",
-    "company_size": "200-500",
-    "summary": "面向食品软包装订单，公开贸易记录显示正在寻找柔版与数码混合包装生产方案及稳定墨水供应。",
-    "signals": [
-      "贸易线索提到 flexible packaging buyer",
-      "官网展示食品软包装和试样项目",
-      "公开信息强调持续采购包装墨水与膜材"
-    ],
-    "source_label": "customs-sample"
+    "source_label": "official-website",
+    "source_url": "https://www.rrd.com/",
+    "verified_at": "2026-06-10",
+    "social_links": {
+      "LinkedIn": "https://www.linkedin.com/company/rr-donnelley",
+      "YouTube": "https://www.youtube.com/c/rrdonnelley",
+      "X": "https://twitter.com/RRDonnelley"
+    }
   }
 ]

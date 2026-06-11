@@ -1,13 +1,20 @@
 from __future__ import annotations
 
 import csv
+import asyncio
+from datetime import UTC, datetime
 import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
+from urllib import parse, request
+from urllib.error import URLError
 
 from agents import AgentContext, agent_registry
 from core.config import settings
+from llm.factory import LLMFactory
+from llm.provider import LLMProviderError
 from models import Company, User
 from repositories import CompanyRepository, ContactRepository, LeadRepository
 from schemas.ai_search import (
@@ -19,6 +26,7 @@ from schemas.ai_search import (
     AISearchRecommendedAction,
     AISearchRequest,
     AISearchResponse,
+    AISearchVerificationResponse,
 )
 from schemas.common import BatchItemResult, BatchOperationResponse
 from schemas.contact import ContactCreate, ContactUpdate
@@ -41,6 +49,9 @@ class _ExternalCompanySeed:
     summary: str
     signals: list[str]
     source_label: str = "mock-web"
+    source_url: str = ""
+    verified_at: str = ""
+    social_links: dict[str, str] | None = None
 
 
 class AISearchService:
@@ -138,6 +149,8 @@ class AISearchService:
             if company_update.model_dump(exclude_unset=True):
                 company = await self._company_repo.update(company, company_update)
 
+        company = await self._persist_company_public_profile(company, payload)
+
         contacts = await self._contact_repo.get_all()
         contact_payload = self._build_contact_payload(payload, company_name=company.name)
         contact = self._find_existing_contact(contacts, company_id=company.id, payload=contact_payload)
@@ -224,6 +237,7 @@ class AISearchService:
                 "summary": payload.summary,
                 "why_matched": payload.why_matched,
                 "signals": payload.signals,
+                "social_links": payload.social_links,
                 "provider": payload.source_label,
                 "owner_name": payload.owner_name,
                 "contact_name": contact.name,
@@ -265,6 +279,209 @@ class AISearchService:
             detail_path=f"/leads/{lead.id}",
             message="已加入 CRM" if created_company or created_contact or created_lead else "该企业已存在于 CRM，已复用现有记录",
         )
+
+    async def verify_external_company(
+        self,
+        company: AISearchExternalCompany,
+        *,
+        query: str = "",
+    ) -> AISearchVerificationResponse:
+        evidence: list[str] = []
+        risks: list[str] = []
+        score = 20
+
+        if company.website.startswith(("http://", "https://")):
+            score += 20
+            evidence.append(f"存在标准官网链接：{company.website}")
+        else:
+            risks.append("缺少标准官网 URL，需要人工确认企业真实性")
+
+        if company.source_url.startswith(("http://", "https://")):
+            score += 15
+            evidence.append(f"存在公开来源链接：{company.source_url}")
+        elif company.source_label != "mock-web":
+            score += 8
+            evidence.append(f"来源标记为：{company.source_label}")
+        else:
+            risks.append("候选来源为系统样本，不能直接视为真实企业")
+
+        if company.verified_at:
+            score += 8
+            evidence.append(f"来源核验日期：{company.verified_at}")
+
+        social_links = {k: v for k, v in company.social_links.items() if v.startswith(("http://", "https://"))}
+        if social_links:
+            score += min(12, len(social_links) * 4)
+            evidence.append("发现企业公开社媒：" + "、".join(social_links.keys()))
+        else:
+            risks.append("未发现已整理的官方社媒链接")
+
+        if company.signals:
+            score += min(15, len(company.signals) * 3)
+            evidence.extend(company.signals[:4])
+        else:
+            risks.append("缺少公开业务信号")
+
+        keywords = set(self._extract_keywords(query))
+        if keywords:
+            haystack = " ".join([company.name, company.industry, company.summary, *company.signals]).casefold()
+            overlap = [keyword for keyword in keywords if keyword in haystack]
+            if overlap:
+                score += min(10, len(overlap) * 3)
+                evidence.append("与搜索意图匹配：" + "、".join(overlap[:5]))
+            else:
+                risks.append("与当前搜索意图的关键词重合较少")
+
+        score = max(0, min(100, score))
+        if score >= 75:
+            status = "verified"
+            action = "建议加入客户池，并优先由销售确认采购/设备负责人。"
+        elif score >= 50:
+            status = "needs_review"
+            action = "建议先人工复核官网和社媒，再加入客户池。"
+        else:
+            status = "rejected"
+            action = "暂不建议自动加入客户池，可补充公开来源后重新背调。"
+
+        heuristic_result = AISearchVerificationResponse(
+            company=company,
+            verification_score=score,
+            status=status,
+            summary=f"{company.name} 背调评分 {score}，状态为 {status}。",
+            evidence=evidence,
+            risks=risks,
+            recommended_action=action,
+            can_add_to_crm=score >= 50,
+            used_ai=False,
+            verifier="heuristic",
+        )
+        ai_result = await self._verify_external_company_with_llm(
+            company,
+            query=query,
+            heuristic_result=heuristic_result,
+        )
+        return ai_result or heuristic_result
+
+    async def _verify_external_company_with_llm(
+        self,
+        company: AISearchExternalCompany,
+        *,
+        query: str,
+        heuristic_result: AISearchVerificationResponse,
+    ) -> AISearchVerificationResponse | None:
+        if not self._has_llm_configured():
+            return None
+        try:
+            provider = LLMFactory.create()
+            raw = await provider.chat(
+                [
+                    {
+                        "role": "system",
+                        "content": (
+                            "You are an independent B2B due-diligence verifier for an AI sales CRM. "
+                            "Return only compact JSON. Do not invent facts beyond the provided candidate, "
+                            "public source fields, website, social links, and signals. Use Chinese for user-facing text."
+                        ),
+                    },
+                    {
+                        "role": "user",
+                        "content": self._build_verification_prompt(
+                            company,
+                            query=query,
+                            heuristic_result=heuristic_result,
+                        ),
+                    },
+                ],
+                temperature=0.1,
+                max_tokens=700,
+            )
+            payload = self._extract_json_object(raw)
+            score = int(payload.get("verification_score", heuristic_result.verification_score))
+            score = max(0, min(100, score))
+            status = str(payload.get("status", heuristic_result.status)).strip() or heuristic_result.status
+            if status not in {"verified", "needs_review", "rejected"}:
+                status = "verified" if score >= 75 else "needs_review" if score >= 50 else "rejected"
+            evidence = self._string_list(payload.get("evidence")) or heuristic_result.evidence
+            risks = self._string_list(payload.get("risks")) or heuristic_result.risks
+            recommended_action = str(payload.get("recommended_action", "")).strip() or heuristic_result.recommended_action
+            summary = str(payload.get("summary", "")).strip() or heuristic_result.summary
+            can_add_to_crm = bool(payload.get("can_add_to_crm", score >= 50 and status != "rejected"))
+            return AISearchVerificationResponse(
+                company=company,
+                verification_score=score,
+                status=status,
+                summary=summary,
+                evidence=evidence[:8],
+                risks=risks[:6],
+                recommended_action=recommended_action,
+                can_add_to_crm=can_add_to_crm,
+                used_ai=True,
+                verifier=f"llm:{provider.chat_model}",
+            )
+        except (LLMProviderError, ValueError, json.JSONDecodeError, TypeError):
+            return None
+
+    def _has_llm_configured(self) -> bool:
+        provider = settings.llm_provider
+        if provider == "openai":
+            return bool(settings.openai_api_key.strip())
+        if provider == "anthropic":
+            return bool(settings.anthropic_api_key.strip())
+        if provider == "gemini":
+            return bool(settings.gemini_api_key.strip())
+        return False
+
+    def _build_verification_prompt(
+        self,
+        company: AISearchExternalCompany,
+        *,
+        query: str,
+        heuristic_result: AISearchVerificationResponse,
+    ) -> str:
+        payload = {
+            "search_query": query,
+            "candidate": company.model_dump(),
+            "heuristic_review": {
+                "verification_score": heuristic_result.verification_score,
+                "status": heuristic_result.status,
+                "evidence": heuristic_result.evidence,
+                "risks": heuristic_result.risks,
+                "recommended_action": heuristic_result.recommended_action,
+            },
+            "required_json_schema": {
+                "verification_score": "integer 0-100",
+                "status": "verified | needs_review | rejected",
+                "summary": "Chinese one sentence",
+                "evidence": ["Chinese evidence bullet"],
+                "risks": ["Chinese risk bullet"],
+                "recommended_action": "Chinese next action",
+                "can_add_to_crm": "boolean",
+            },
+        }
+        return json.dumps(payload, ensure_ascii=False, indent=2)
+
+    def _extract_json_object(self, raw: str) -> dict[str, Any]:
+        text = raw.strip()
+        if text.startswith("```"):
+            text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.I)
+            text = re.sub(r"\s*```$", "", text)
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError:
+            match = re.search(r"\{.*\}", text, flags=re.S)
+            if not match:
+                raise
+            parsed = json.loads(match.group(0))
+        if not isinstance(parsed, dict):
+            raise ValueError("verification response must be a JSON object")
+        return parsed
+
+    def _string_list(self, value: object) -> list[str]:
+        if isinstance(value, list):
+            return [str(item).strip() for item in value if str(item).strip()]
+        if isinstance(value, str) and value.strip():
+            return [value.strip()]
+        return []
 
     def _infer_import_profile(self, payload: AISearchAddToCRMRequest) -> dict[str, str | bool]:
         text = " ".join(
@@ -425,12 +642,88 @@ class AISearchService:
 
     async def _search_external_companies(self, query: str, limit: int) -> list[AISearchExternalCompany]:
         dataset_results = self._search_local_dataset_companies(query, limit=max(limit * 3, limit))
+        web_results = await self._search_web_companies(query, limit=max(limit * 2, limit))
         if settings.ai_search_provider == "api" and settings.ai_search_api_base_url.strip():
-            # 预留未来真实企业搜索 API 接入点；当前仍优先复用本地公开线索库做低成本增强。
-            return self._merge_external_results([*dataset_results, *self._mock_external_companies(query, limit * 2)], limit)
+            return self._merge_external_results([*dataset_results, *web_results, *self._mock_external_companies(query, limit * 2)], limit)
         if settings.ai_search_provider == "hybrid":
-            return self._merge_external_results([*dataset_results, *self._mock_external_companies(query, limit * 2)], limit)
-        return self._merge_external_results([*dataset_results, *self._mock_external_companies(query, limit * 2)], limit)
+            return self._merge_external_results([*dataset_results, *web_results, *self._mock_external_companies(query, limit * 2)], limit)
+        return self._merge_external_results([*dataset_results, *web_results, *self._mock_external_companies(query, limit * 2)], limit)
+
+    async def _search_web_companies(self, query: str, limit: int) -> list[AISearchExternalCompany]:
+        if settings.ai_search_web_provider == "none" or not settings.ai_search_web_api_key.strip():
+            return []
+        if settings.ai_search_web_provider == "brave":
+            seeds = await self._search_brave_companies(query, limit)
+        else:
+            seeds = []
+        if not seeds:
+            return []
+        return self._score_external_candidates(
+            seeds,
+            query,
+            limit,
+            default_source_label=f"{settings.ai_search_web_provider}-web",
+        )
+
+    async def _search_brave_companies(self, query: str, limit: int) -> list[_ExternalCompanySeed]:
+        def run_request() -> list[_ExternalCompanySeed]:
+            params = parse.urlencode(
+                {
+                    "q": f"{query} company official website LinkedIn packaging printing label",
+                    "count": min(max(limit, 1), 20),
+                    "search_lang": "en",
+                    "safesearch": "moderate",
+                }
+            )
+            base_url = settings.ai_search_web_base_url.strip() or "https://api.search.brave.com/res/v1/web/search"
+            req = request.Request(
+                f"{base_url}?{params}",
+                headers={
+                    "Accept": "application/json",
+                    "X-Subscription-Token": settings.ai_search_web_api_key.strip(),
+                },
+                method="GET",
+            )
+            try:
+                with request.urlopen(req, timeout=15) as response:  # noqa: S310
+                    payload = json.loads(response.read().decode("utf-8"))
+            except (OSError, URLError, json.JSONDecodeError):
+                return []
+
+            items = payload.get("web", {}).get("results", [])
+            if not isinstance(items, list):
+                return []
+
+            seeds: list[_ExternalCompanySeed] = []
+            verified_at = datetime.now(UTC).date().isoformat()
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                title = str(item.get("title", "")).strip()
+                url = str(item.get("url", "")).strip()
+                description = str(item.get("description", "")).strip()
+                if not title or not url.startswith(("http://", "https://")):
+                    continue
+                company_name = self._clean_search_result_title(title)
+                if not company_name:
+                    continue
+                seeds.append(
+                    _ExternalCompanySeed(
+                        name=company_name,
+                        website=url,
+                        location="",
+                        industry="待 AI 背调确认",
+                        company_size="",
+                        summary=description[:1000],
+                        signals=[description] if description else ["Brave Search 返回的公开网页结果"],
+                        source_label="brave-web-search",
+                        source_url=url,
+                        verified_at=verified_at,
+                    )
+                )
+            return seeds
+
+        return await asyncio.to_thread(run_request)
 
     def _mock_external_companies(self, query: str, limit: int) -> list[AISearchExternalCompany]:
         seeds = self._build_external_seed_pool(query)
@@ -460,6 +753,14 @@ class AISearchService:
             if confidence < settings.ai_search_min_confidence:
                 continue
             why_matched = self._build_external_match_reasons(seed, query_lower, overlap)
+            signals = list(seed.signals)
+            if seed.source_url:
+                signals.append(f"公开来源：{seed.source_url}")
+            if seed.verified_at:
+                signals.append(f"核验日期：{seed.verified_at}")
+            social_links = dict(seed.social_links or {})
+            for platform, url in social_links.items():
+                signals.append(f"社媒 {platform}：{url}")
             scored.append(
                 (
                     confidence,
@@ -472,13 +773,23 @@ class AISearchService:
                         summary=seed.summary,
                         confidence=confidence,
                         why_matched=why_matched,
-                        signals=seed.signals,
+                        signals=signals,
                         source_label=seed.source_label or default_source_label,
+                        source_url=seed.source_url,
+                        verified_at=seed.verified_at,
+                        social_links=social_links,
                     ),
                 )
             )
         scored.sort(key=lambda item: (item[0], item[1].name), reverse=True)
         return [item for _, item in scored[:limit]]
+
+    def _clean_search_result_title(self, title: str) -> str:
+        cleaned = re.sub(r"<[^>]+>", "", title)
+        cleaned = re.sub(r"\s+", " ", cleaned).strip(" -|")
+        cleaned = re.sub(r"\s*[-|]\s*(official site|official website|home|linkedin|facebook|youtube).*$", "", cleaned, flags=re.I)
+        cleaned = re.sub(r"\s*\|\s*(official site|official website|home|linkedin|facebook|youtube).*$", "", cleaned, flags=re.I)
+        return cleaned[:255].strip()
 
     def _calculate_external_confidence(self, seed: _ExternalCompanySeed, *, query_lower: str, overlap: int) -> int:
         haystack = self._build_external_search_context(seed)
@@ -578,6 +889,8 @@ class AISearchService:
             return []
         seeds: list[_ExternalCompanySeed] = []
         for file_path in sorted(root.glob("*")):
+            if file_path.name.endswith("_template.csv"):
+                continue
             if file_path.suffix.lower() == ".json":
                 seeds.extend(self._read_external_json(file_path))
             elif file_path.suffix.lower() == ".csv":
@@ -631,6 +944,22 @@ class AISearchService:
             signals = [str(item).strip() for item in raw_signals if str(item).strip()]
         else:
             signals = []
+        raw_social_links = record.get("social_links") or record.get("socials") or {}
+        social_links: dict[str, str] = {}
+        if isinstance(raw_social_links, dict):
+            social_links = {
+                str(platform).strip(): str(url).strip()
+                for platform, url in raw_social_links.items()
+                if str(platform).strip() and str(url).strip()
+            }
+        elif isinstance(raw_social_links, list):
+            for item in raw_social_links:
+                if not isinstance(item, dict):
+                    continue
+                platform = str(item.get("platform", "")).strip()
+                url = str(item.get("url", "")).strip()
+                if platform and url:
+                    social_links[platform] = url
         return _ExternalCompanySeed(
             name=pick("name", "company_name", "company"),
             website=pick("website", "site", "url"),
@@ -640,6 +969,9 @@ class AISearchService:
             summary=pick("summary", "description", "profile"),
             signals=signals,
             source_label=pick("source_label", "source") or default_source_label,
+            source_url=pick("source_url", "source_link", "reference_url", "url_source"),
+            verified_at=pick("verified_at", "verified_date", "crawled_at"),
+            social_links=social_links,
         )
 
     def _resolve_external_mode(self) -> str:
@@ -730,7 +1062,19 @@ class AISearchService:
             region_tokens.extend(["拉美", "latam", "south america", "南美"])
         if any(token in location for token in ("germany", "italy", "spain", "poland", "德国", "意大利", "西班牙", "波兰", "欧洲")):
             region_tokens.extend(["欧洲", "europe", "eu"])
-        return " ".join([seed.name, seed.industry, seed.company_size, seed.location, seed.summary, *seed.signals, *region_tokens]).casefold()
+        return " ".join(
+            [
+                seed.name,
+                seed.industry,
+                seed.company_size,
+                seed.location,
+                seed.summary,
+                seed.source_label,
+                seed.source_url,
+                *seed.signals,
+                *region_tokens,
+            ]
+        ).casefold()
 
     def _build_external_match_reasons(
         self,
@@ -785,6 +1129,28 @@ class AISearchService:
         company.research_summary = str(result.data.get("summary", "")).strip()[:1000]
         report = result.data.get("report")
         company.research_result = report if isinstance(report, dict) else {}
+        return await self._company_repo.save(company)
+
+    async def _persist_company_public_profile(self, company: Company, payload: AISearchAddToCRMRequest) -> Company:
+        research_result = dict(company.research_result or {})
+        public_profile = dict(research_result.get("public_profile") or {})
+        public_profile.update(
+            {
+                "source": "ai_search_public_profile",
+                "source_label": payload.source_label,
+                "source_url": payload.source_url,
+                "verified_at": payload.verified_at,
+                "website": payload.website,
+                "summary": payload.summary,
+                "signals": payload.signals,
+                "why_matched": payload.why_matched,
+                "social_links": payload.social_links,
+            }
+        )
+        research_result["public_profile"] = public_profile
+        company.research_result = research_result
+        if payload.summary.strip() and not company.research_summary.strip():
+            company.research_summary = payload.summary.strip()[:1000]
         return await self._company_repo.save(company)
 
     def _extract_keywords(self, query: str) -> list[str]:

@@ -52,6 +52,12 @@ class Settings(BaseSettings):
     ai_search_provider: Literal["mock", "hybrid", "api"] = Field(default="hybrid", alias="AI_SEARCH_PROVIDER")
     ai_search_api_base_url: str = Field(default="", alias="AI_SEARCH_API_BASE_URL")
     ai_search_api_key: str = Field(default="", alias="AI_SEARCH_API_KEY")
+    ai_search_web_provider: Literal["none", "brave", "serpapi", "firecrawl"] = Field(
+        default="none",
+        alias="AI_SEARCH_WEB_PROVIDER",
+    )
+    ai_search_web_api_key: str = Field(default="", alias="AI_SEARCH_WEB_API_KEY")
+    ai_search_web_base_url: str = Field(default="", alias="AI_SEARCH_WEB_BASE_URL")
     ai_search_data_dir: str = Field(
         default=str(PROJECT_ROOT / "backend" / "data" / "external_search"),
         alias="AI_SEARCH_DATA_DIR",
