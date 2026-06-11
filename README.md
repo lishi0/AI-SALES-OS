@@ -215,9 +215,9 @@ API_PREFIX=/api
 API_V1_PREFIX=/api/v1
 AUTH_SESSION_TTL_HOURS=168
 ADMIN_USERNAME=ea
-ADMIN_PASSWORD=00000000
+ADMIN_PASSWORD=change-this-admin-password
 ADMIN_EMAIL=ea@local.admin
-ADMIN_FULL_NAME=EA 管理员
+ADMIN_FULL_NAME=EA Admin
 ADMIN_ACCOUNTS=[]
 
 POSTGRES_DB=ai_sales_os
@@ -242,9 +242,12 @@ SMTP_PASSWORD=
 SMTP_USE_TLS=true
 SMTP_FROM_EMAIL=
 
-AI_SEARCH_PROVIDER=mock
+AI_SEARCH_PROVIDER=hybrid
 AI_SEARCH_API_BASE_URL=
 AI_SEARCH_API_KEY=
+AI_SEARCH_WEB_PROVIDER=none
+AI_SEARCH_WEB_API_KEY=
+AI_SEARCH_INCLUDE_MOCK=false
 
 LLM_PROVIDER=openai
 EMBEDDING_PROVIDER=
@@ -300,7 +303,7 @@ ADMIN_USERNAME=
 ADMIN_PASSWORD=
 ADMIN_EMAIL=
 ADMIN_FULL_NAME=系统管理员
-ADMIN_ACCOUNTS=[{"username":"ea","password":"00000000","email":"ea@local.admin","full_name":"EA 管理员"},{"username":"boss","password":"Boss123456!","email":"boss@local.admin","full_name":"Boss 管理员"}]
+ADMIN_ACCOUNTS=[{"username":"ea","password":"change-this-admin-password","email":"ea@local.admin","full_name":"EA Admin"},{"username":"boss","password":"change-this-boss-password","email":"boss@local.admin","full_name":"Boss Admin"}]
 
 POSTGRES_DB=ai_sales_os
 POSTGRES_USER=ai_sales_os
@@ -324,9 +327,12 @@ SMTP_PASSWORD=
 SMTP_USE_TLS=true
 SMTP_FROM_EMAIL=
 
-AI_SEARCH_PROVIDER=mock
+AI_SEARCH_PROVIDER=hybrid
 AI_SEARCH_API_BASE_URL=
 AI_SEARCH_API_KEY=
+AI_SEARCH_WEB_PROVIDER=none
+AI_SEARCH_WEB_API_KEY=
+AI_SEARCH_INCLUDE_MOCK=false
 
 LLM_PROVIDER=openai
 EMBEDDING_PROVIDER=
@@ -453,9 +459,9 @@ docker compose ps
 
 ```env
 ADMIN_USERNAME=ea
-ADMIN_PASSWORD=00000000
+ADMIN_PASSWORD=change-this-admin-password
 ADMIN_EMAIL=ea@local.admin
-ADMIN_FULL_NAME=EA 管理员
+ADMIN_FULL_NAME=EA Admin
 ADMIN_ACCOUNTS=[]
 ```
 
@@ -466,13 +472,14 @@ ADMIN_USERNAME=
 ADMIN_PASSWORD=
 ADMIN_EMAIL=
 ADMIN_FULL_NAME=系统管理员
-ADMIN_ACCOUNTS=[{"username":"ea","password":"00000000","email":"ea@local.admin","full_name":"EA 管理员"},{"username":"boss","password":"Boss123456!","email":"boss@local.admin","full_name":"Boss 管理员"}]
+ADMIN_ACCOUNTS=[{"username":"ea","password":"change-this-admin-password","email":"ea@local.admin","full_name":"EA Admin"},{"username":"boss","password":"change-this-boss-password","email":"boss@local.admin","full_name":"Boss Admin"}]
 ```
 
 补充说明：
 
 - `ADMIN_ACCOUNTS` 使用 JSON 数组格式。
 - 每一项至少包含 `username`、`password`、`email`，`full_name` 可选。
+- `APP_ENV=prod` 时禁止使用 `00000000`、`12345678`、`admin123`、少于 12 位等弱管理员密码。
 - 修改 `.env` 后，执行 `docker compose restart backend` 即可生效。
 
 ### 数据库配置
@@ -521,15 +528,21 @@ ADMIN_ACCOUNTS=[{"username":"ea","password":"00000000","email":"ea@local.admin",
 AI_SEARCH_PROVIDER=hybrid
 AI_SEARCH_API_BASE_URL=
 AI_SEARCH_API_KEY=
+AI_SEARCH_WEB_PROVIDER=none
+AI_SEARCH_WEB_API_KEY=
+AI_SEARCH_INCLUDE_MOCK=false
 AI_SEARCH_DATA_DIR=backend/data/external_search
 AI_SEARCH_MIN_CONFIDENCE=55
 ```
 
 说明：
 
-- `mock`：使用内置行业样本结果
-- `hybrid`：优先搜索公开线索库，再用内置行业样本补全，推荐默认使用
+- `mock`：使用内置行业样本结果，仅建议开发调试时临时开启
+- `hybrid`：优先搜索公开线索库和已配置的联网搜索，推荐默认使用
 - `api`：预留给后续接入你的真实企业搜索 API
+- `AI_SEARCH_WEB_PROVIDER`：可选 `none / brave / serpapi / firecrawl`，当前已实现 Brave Search
+- `AI_SEARCH_WEB_API_KEY`：联网搜索 API Key，未配置时不会访问外网搜索
+- `AI_SEARCH_INCLUDE_MOCK`：是否允许返回 `.example` 内置样本，默认 `false`，避免把模拟公司混入客户池
 - `AI_SEARCH_DATA_DIR`：放置公开线索库文件，支持 `CSV / JSON`
 - `AI_SEARCH_MIN_CONFIDENCE`：低于该置信度的公开线索不进入结果列表
 
@@ -848,7 +861,8 @@ http://backend:8000
 
 - `AI_SEARCH_PROVIDER=hybrid`
 - 优先读取 `backend/data/external_search/` 下的公开线索库文件
-- 当公开线索不足时，再用系统内置行业样本补全
+- 默认不返回 `.example` 系统内置样本，避免把模拟公司混入客户池
+- 只有显式设置 `AI_SEARCH_INCLUDE_MOCK=true` 时，才会用内置行业样本做开发调试补全
 
 推荐低成本方案：
 

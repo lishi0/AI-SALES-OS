@@ -58,6 +58,7 @@ class Settings(BaseSettings):
     )
     ai_search_web_api_key: str = Field(default="", alias="AI_SEARCH_WEB_API_KEY")
     ai_search_web_base_url: str = Field(default="", alias="AI_SEARCH_WEB_BASE_URL")
+    ai_search_include_mock: bool = Field(default=False, alias="AI_SEARCH_INCLUDE_MOCK")
     ai_search_data_dir: str = Field(
         default=str(PROJECT_ROOT / "backend" / "data" / "external_search"),
         alias="AI_SEARCH_DATA_DIR",
@@ -187,10 +188,32 @@ class Settings(BaseSettings):
             username = item["username"]
             if username in seen_usernames:
                 continue
+            if self.env == "prod" and self._is_weak_admin_password(item["password"]):
+                raise ValueError(f"weak admin password is not allowed in prod for user: {username}")
             seen_usernames.add(username)
             unique_accounts.append(item)
 
         return unique_accounts
+
+    @staticmethod
+    def _is_weak_admin_password(password: str) -> bool:
+        normalized = password.strip()
+        weak_passwords = {
+            "",
+            "00000000",
+            "12345678",
+            "password",
+            "admin",
+            "admin123",
+            "changeme",
+        }
+        lowered = normalized.lower()
+        return (
+            len(normalized) < 12
+            or lowered in weak_passwords
+            or "change-this" in lowered
+            or "replace-with" in lowered
+        )
 
     def get_async_database_url(self) -> str:
         url = self.database_url

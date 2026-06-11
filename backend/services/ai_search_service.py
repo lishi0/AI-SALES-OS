@@ -643,11 +643,15 @@ class AISearchService:
     async def _search_external_companies(self, query: str, limit: int) -> list[AISearchExternalCompany]:
         dataset_results = self._search_local_dataset_companies(query, limit=max(limit * 3, limit))
         web_results = await self._search_web_companies(query, limit=max(limit * 2, limit))
+        real_results = [*dataset_results, *web_results]
+        mock_results = self._mock_external_companies(query, limit * 2) if settings.ai_search_include_mock else []
+        if not real_results and settings.ai_search_include_mock:
+            return self._merge_external_results(mock_results, limit)
         if settings.ai_search_provider == "api" and settings.ai_search_api_base_url.strip():
-            return self._merge_external_results([*dataset_results, *web_results, *self._mock_external_companies(query, limit * 2)], limit)
+            return self._merge_external_results([*real_results, *mock_results], limit)
         if settings.ai_search_provider == "hybrid":
-            return self._merge_external_results([*dataset_results, *web_results, *self._mock_external_companies(query, limit * 2)], limit)
-        return self._merge_external_results([*dataset_results, *web_results, *self._mock_external_companies(query, limit * 2)], limit)
+            return self._merge_external_results([*real_results, *mock_results], limit)
+        return self._merge_external_results([*real_results, *mock_results], limit)
 
     async def _search_web_companies(self, query: str, limit: int) -> list[AISearchExternalCompany]:
         if settings.ai_search_web_provider == "none" or not settings.ai_search_web_api_key.strip():
@@ -1154,9 +1158,34 @@ class AISearchService:
         return await self._company_repo.save(company)
 
     def _extract_keywords(self, query: str) -> list[str]:
-        tokens = re.split(r"[\s,，。；;、/]+", query.casefold())
+        query_lower = query.casefold()
+        tokens = re.split(r"[\s,，。；;、/]+", query_lower)
         stopwords = {"找", "搜索", "企业", "公司", "客户", "相关", "的", "和", "以及", "我", "想要"}
-        return [token for token in tokens if token and token not in stopwords]
+        keywords = [token for token in tokens if token and token not in stopwords]
+        phrase_keywords = {
+            "包装": ["包装", "packaging", "package", "carton", "folding carton", "corrugated"],
+            "彩盒": ["彩盒", "carton", "folding carton", "packaging"],
+            "瓦楞": ["瓦楞", "corrugated", "carton", "packaging"],
+            "标签": ["标签", "label", "labels", "labeling"],
+            "标贴": ["标贴", "label", "labels"],
+            "印刷": ["印刷", "printing", "print"],
+            "喷绘": ["喷绘", "wide format", "sign", "display"],
+            "广告": ["广告", "sign", "display", "wide format"],
+            "代理": ["代理", "dealer", "distributor", "channel"],
+            "经销": ["经销", "dealer", "distributor", "channel"],
+            "渠道": ["渠道", "channel", "dealer", "distributor"],
+            "中东": ["中东", "middle east", "gulf", "dubai", "riyadh"],
+            "拉美": ["拉美", "latam", "latin america", "south america", "mexico", "brazil"],
+            "欧洲": ["欧洲", "europe", "eu", "germany", "italy", "spain"],
+            "食品": ["食品", "food", "beverage"],
+            "饮料": ["饮料", "beverage", "drink"],
+            "医药": ["医药", "pharma", "pharmaceutical", "healthcare"],
+            "化妆品": ["化妆品", "cosmetic", "beauty"],
+        }
+        for marker, expanded in phrase_keywords.items():
+            if marker in query_lower:
+                keywords.extend(expanded)
+        return list(dict.fromkeys(keyword for keyword in keywords if keyword and keyword not in stopwords))
 
     def _find_existing_company(
         self,
